@@ -70,7 +70,9 @@ export async function listMergedPullRequests(
   }
   return parsed
     .map((item: unknown) =>
-      typeof item === 'object' && item !== null && 'number' in item ? Number(item.number) : NaN,
+      typeof item === 'object' && item !== null && 'number' in item
+        ? Number(item.number)
+        : Number.NaN,
     )
     .filter((value) => Number.isInteger(value) && value > 0)
     .sort((a, b) => a - b);

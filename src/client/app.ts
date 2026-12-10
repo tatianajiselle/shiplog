@@ -628,9 +628,9 @@ function fitDiagramPair(pair: HTMLElement): void {
   const chrome = sides.reduce(
     (sum, node) => {
       const style = getComputedStyle(node);
-      return sum + parseFloat(style.paddingLeft) + parseFloat(style.paddingRight) + 2;
+      return sum + Number.parseFloat(style.paddingLeft) + Number.parseFloat(style.paddingRight) + 2;
     },
-    parseFloat(getComputedStyle(pair).columnGap) || 0,
+    Number.parseFloat(getComputedStyle(pair).columnGap) || 0,
   );
   const needed = widths.reduce((sum, width) => sum + width, chrome);
   pair.classList.toggle('diagram-pair-stacked', needed > pair.clientWidth);

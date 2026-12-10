@@ -22,7 +22,6 @@ export default defineConfig({
   ],
   rules: {
     'typescript/restrict-template-expressions': ['error', { allowNumber: true }],
-    'unicorn/prefer-number-properties': 'off',
     'unicorn/prefer-top-level-await': 'off',
     'unicorn/prefer-string-raw': 'off',
     'unicorn/prefer-set-has': 'off',
