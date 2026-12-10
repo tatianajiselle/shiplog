@@ -9,8 +9,8 @@ import {
   stripComments,
   toPlainText,
   truncate,
-  type Section,
 } from './markdown-parts.js';
+import type { Section } from './markdown-parts.js';
 import {
   AUDIENCE_LABELS,
   AUDIENCES,
@@ -19,13 +19,8 @@ import {
   frontmatterSchema,
   STAGE_LABELS,
   STAGES,
-  type Audience,
-  type ChangeType,
-  type FootprintArea,
-  type Frontmatter,
-  type Stage,
-  type Visual,
 } from './schema.js';
+import type { Audience, ChangeType, FootprintArea, Frontmatter, Stage, Visual } from './schema.js';
 import { entryFilename, slugify } from './slug.js';
 import { parseVisuals } from './visuals.js';
 
@@ -74,42 +69,36 @@ export function parsePullRequest(input: unknown, source = 'pull request'): GhPul
   return result.data;
 }
 
-const SECTION_ALIASES = {
-  intent: ['intent', 'why', 'motivation', 'context', 'problem', 'background'],
-  changes: ['what changed', 'changes', 'summary', 'description', 'what', 'overview'],
-  visuals: ['visuals', 'screenshots', 'screenshot', 'before after', 'demo', 'preview', 'media'],
-  changelog: ['changelog', 'release notes', 'release note', 'shiplog'],
-  extra: ['migration', 'rollout', 'notes', 'risks', 'breaking changes'],
-} as const;
+type SectionKind = 'intent' | 'changes' | 'visuals' | 'changelog' | 'extra';
 
-type SectionKind = keyof typeof SECTION_ALIASES;
+const SECTION_ALIASES: ReadonlyArray<readonly [SectionKind, ReadonlyArray<string>]> = [
+  ['intent', ['intent', 'why', 'motivation', 'context', 'problem', 'background']],
+  ['changes', ['what changed', 'changes', 'summary', 'description', 'what', 'overview']],
+  ['visuals', ['visuals', 'screenshots', 'screenshot', 'before after', 'demo', 'preview', 'media']],
+  ['changelog', ['changelog', 'release notes', 'release note', 'shiplog']],
+  ['extra', ['migration', 'rollout', 'notes', 'risks', 'breaking changes']],
+];
 
 function classify(section: Section): SectionKind | undefined {
-  for (const [kind, aliases] of Object.entries(SECTION_ALIASES) as [
-    SectionKind,
-    readonly string[],
-  ][]) {
-    if (aliases.includes(section.key)) return kind;
-  }
-  return undefined;
+  return SECTION_ALIASES.find(([, aliases]) => aliases.includes(section.key))?.[0];
 }
 
 export interface Directives {
   readonly type?: ChangeType;
   readonly stage?: Stage;
-  readonly audience?: readonly Audience[];
-  readonly tags: readonly string[];
+  readonly audience?: ReadonlyArray<Audience>;
+  readonly tags: ReadonlyArray<string>;
   readonly summary?: string;
   readonly title?: string;
   readonly skip: boolean;
-  readonly warnings: readonly string[];
+  readonly warnings: ReadonlyArray<string>;
 }
 
 const CHECKBOX = /^\s*[-*+]\s+\[([ xX])\]\s+(.+?)\s*$/;
 const KEY_VALUE = /^\s*(?:[-*+]\s+)?([a-zA-Z]+)\s*:\s*(.*?)\s*$/;
 
 const TYPE_BY_LABEL = new Map<string, ChangeType>([
-  ...CHANGE_TYPES.flatMap((type): [string, ChangeType][] => [
+  ...CHANGE_TYPES.flatMap((type): Array<[string, ChangeType]> => [
     [type, type],
     [CHANGE_TYPE_LABELS[type].toLowerCase(), type],
   ]),
@@ -117,7 +106,7 @@ const TYPE_BY_LABEL = new Map<string, ChangeType>([
   ['bug', 'fix'],
 ]);
 const AUDIENCE_BY_LABEL = new Map<string, Audience>([
-  ...AUDIENCES.flatMap((audience): [string, Audience][] => [
+  ...AUDIENCES.flatMap((audience): Array<[string, Audience]> => [
     [audience, audience],
     [AUDIENCE_LABELS[audience].toLowerCase(), audience],
   ]),
@@ -139,11 +128,11 @@ const STAGE_BY_LABEL = new Map<string, Stage>(
 );
 
 export function parseDirectives(section: string): Directives {
-  const warnings: string[] = [];
-  const tags: string[] = [];
+  const warnings: Array<string> = [];
+  const tags: Array<string> = [];
   let type: ChangeType | undefined;
   let stage: Stage | undefined;
-  let audience: Audience[] | undefined;
+  let audience: Array<Audience> | undefined;
   let summary: string | undefined;
   let title: string | undefined;
   let skip = false;
@@ -151,47 +140,68 @@ export function parseDirectives(section: string): Directives {
   for (const line of section.split(/\r?\n/)) {
     const box = CHECKBOX.exec(line);
     if (box) {
-      if (box[1] === ' ') continue;
+      if (box[1] === ' ') {
+        continue;
+      }
       const label = toPlainText(box[2] ?? '').toLowerCase();
       const boxType = TYPE_BY_LABEL.get(label);
       const boxStage = STAGE_BY_LABEL.get(label);
       if (boxType) {
         if (type && type !== boxType) {
           warnings.push(`Several change types are ticked; using "${type}".`);
-        } else type = boxType;
-      } else if (boxStage) stage = boxStage;
-      else if (label === 'skip' || label.startsWith('skip changelog')) skip = true;
+        } else {
+          type = boxType;
+        }
+      } else if (boxStage) {
+        stage = boxStage;
+      } else if (label === 'skip' || label.startsWith('skip changelog')) {
+        skip = true;
+      }
       continue;
     }
 
     const pair = KEY_VALUE.exec(line);
-    if (!pair) continue;
+    if (!pair) {
+      continue;
+    }
     const key = (pair[1] ?? '').toLowerCase();
     const value = (pair[2] ?? '').trim();
-    if (!value) continue;
+    if (!value) {
+      continue;
+    }
 
     switch (key) {
       case 'type': {
         const found = TYPE_BY_LABEL.get(value.toLowerCase());
-        if (found) type = found;
-        else
+        if (found) {
+          type = found;
+        } else {
           warnings.push(`Unknown change type "${value}". Use one of: ${CHANGE_TYPES.join(', ')}.`);
+        }
         break;
       }
       case 'stage': {
         const found = STAGE_BY_LABEL.get(value.toLowerCase());
-        if (found) stage = found;
-        else warnings.push(`Unknown stage "${value}". Use one of: ${STAGES.join(', ')}.`);
+        if (found) {
+          stage = found;
+        } else {
+          warnings.push(`Unknown stage "${value}". Use one of: ${STAGES.join(', ')}.`);
+        }
         break;
       }
       case 'audience': {
-        const found: Audience[] = [];
+        const found: Array<Audience> = [];
         for (const part of value.split(/\s*,\s*/).filter(Boolean)) {
           const match = AUDIENCE_BY_LABEL.get(part.toLowerCase());
-          if (match) found.push(match);
-          else warnings.push(`Unknown audience "${part}". Use any of: ${AUDIENCES.join(', ')}.`);
+          if (match) {
+            found.push(match);
+          } else {
+            warnings.push(`Unknown audience "${part}". Use any of: ${AUDIENCES.join(', ')}.`);
+          }
         }
-        if (found.length > 0) audience = [...new Set(found)];
+        if (found.length > 0) {
+          audience = [...new Set(found)];
+        }
         break;
       }
       case 'tags':
@@ -221,7 +231,7 @@ export function parseDirectives(section: string): Directives {
   };
 }
 
-function splitTags(value: string): string[] {
+function splitTags(value: string): Array<string> {
   return value
     .split(/[,\s]+/)
     .map((raw) => slugify(raw.replace(/^#/, '')).slice(0, 40))
@@ -273,7 +283,9 @@ export function parseTitle(raw: string): ParsedTitle {
   const match = CONVENTIONAL.exec(raw);
   const prefix = match?.[1]?.toLowerCase();
   const known = prefix ? PREFIX_TRAITS[prefix] : undefined;
-  if (!match || !known) return { title: tidyTitle(raw), breaking: false };
+  if (!match || !known) {
+    return { title: tidyTitle(raw), breaking: false };
+  }
   const scope = match[2] ? slugify(match[2]) : undefined;
   return {
     title: tidyTitle(match[4] ?? raw),
@@ -291,7 +303,7 @@ function tidyTitle(raw: string): string {
   return truncate(text.charAt(0).toUpperCase() + text.slice(1), 160);
 }
 
-const VERB_TRAITS: readonly (readonly [RegExp, Trait])[] = [
+const VERB_TRAITS: ReadonlyArray<readonly [RegExp, Trait]> = [
   [/^(fix|fixes|fixed|repair|repairs|correct|corrects|resolve|resolves)\b/i, { type: 'fix' }],
   [
     /^(add|adds|added|introduce|introduces|support|supports|enable|enables|launch|launches)\b/i,
@@ -331,11 +343,11 @@ const INTERNAL_FILES = picomatch(
   { dot: true },
 );
 
-export function isInternalOnly(files: readonly { path: string }[]): boolean {
+export function isInternalOnly(files: ReadonlyArray<{ path: string }>): boolean {
   return files.length > 0 && files.every((file) => INTERNAL_FILES(file.path));
 }
 
-const TYPE_PRIORITY: readonly ChangeType[] = [
+const TYPE_PRIORITY: ReadonlyArray<ChangeType> = [
   'breaking',
   'security',
   'deprecation',
@@ -345,33 +357,35 @@ const TYPE_PRIORITY: readonly ChangeType[] = [
 ];
 
 export function tagsFromLabels(
-  labels: readonly string[],
+  labels: ReadonlyArray<string>,
   mapping: Readonly<Record<string, string>>,
-): string[] {
+): Array<string> {
   const lookup = new Map(Object.entries(mapping).map(([k, v]) => [k.toLowerCase(), v]));
-  return labels
-    .map((label) => lookup.get(label.toLowerCase().replace(/^(type|kind)\s*[:/]\s*/, '')))
-    .filter((tag): tag is string => tag !== undefined);
+  return labels.flatMap(
+    (label) => lookup.get(label.toLowerCase().replace(/^(type|kind)\s*[:/]\s*/, '')) ?? [],
+  );
 }
 
 export function typeFromLabels(
-  labels: readonly string[],
+  labels: ReadonlyArray<string>,
   mapping: Readonly<Record<string, ChangeType>>,
 ): ChangeType | undefined {
   const lookup = new Map(Object.entries(mapping).map(([k, v]) => [k.toLowerCase(), v]));
-  const found = labels
-    .map((label) => lookup.get(label.toLowerCase().replace(/^(type|kind)\s*[:/]\s*/, '')))
-    .filter((type): type is ChangeType => type !== undefined);
-  return TYPE_PRIORITY.find((type) => found.includes(type));
+  const found = new Set(
+    labels.flatMap(
+      (label) => lookup.get(label.toLowerCase().replace(/^(type|kind)\s*[:/]\s*/, '')) ?? [],
+    ),
+  );
+  return TYPE_PRIORITY.find((type) => found.has(type));
 }
 
 export const OTHER_AREA = 'Other';
 const MAX_AREAS = 8;
 
 export function computeFootprint(
-  files: readonly { path: string; additions: number; deletions: number }[],
-  areas: readonly Pick<AreaConfig, 'name' | 'match'>[],
-): FootprintArea[] {
+  files: ReadonlyArray<{ path: string; additions: number; deletions: number }>,
+  areas: ReadonlyArray<Pick<AreaConfig, 'name' | 'match'>>,
+): Array<FootprintArea> {
   const matchers = areas.map((area) => ({
     name: area.name,
     test: picomatch(area.match, { dot: true }),
@@ -398,7 +412,9 @@ export function computeFootprint(
       b.files - a.files ||
       a.area.localeCompare(b.area),
   );
-  if (sorted.length <= MAX_AREAS) return sorted;
+  if (sorted.length <= MAX_AREAS) {
+    return sorted;
+  }
 
   const kept = sorted.filter((area) => area.area !== OTHER_AREA).slice(0, MAX_AREAS - 1);
   const keptNames = new Set(kept.map((area) => area.area));
@@ -426,14 +442,14 @@ const PROCESS_SECTIONS = /^(test|tests|testing|how to test|test plan|checklist|v
 const FOOTER = /^\s*(?:🤖\s*)?(?:generated with\b.*|co-authored-by:.*)$/gim;
 
 function stripFooters(markdown: string): string {
-  return markdown.replace(FOOTER, '');
+  return markdown.replaceAll(FOOTER, '');
 }
 
 export interface DraftEntry {
   readonly filename: string;
   readonly data: Frontmatter;
   readonly body: string;
-  readonly warnings: readonly string[];
+  readonly warnings: ReadonlyArray<string>;
 }
 
 export type Conversion =
@@ -453,7 +469,9 @@ export function pullRequestToEntry(
   const labels = pr.labels.map((label) => label.name);
   const skipLabels = new Set(config.ingest.skipLabels.map((label) => label.toLowerCase()));
   const skipLabel = labels.find((label) => skipLabels.has(label.toLowerCase()));
-  if (skipLabel) return { kind: 'skip', reason: `labelled "${skipLabel}"` };
+  if (skipLabel) {
+    return { kind: 'skip', reason: `labelled "${skipLabel}"` };
+  }
   if (config.ingest.skipBots && pr.author?.is_bot) {
     return { kind: 'skip', reason: `authored by bot ${pr.author.login}` };
   }
@@ -464,15 +482,19 @@ export function pullRequestToEntry(
   }
 
   const { preamble, sections } = splitSections(stripFooters(stripComments(pr.body)));
-  const byKind = new Map<SectionKind, Section[]>();
+  const byKind = new Map<SectionKind, Array<Section>>();
   for (const section of sections) {
     const kind = classify(section);
-    if (kind) byKind.set(kind, [...(byKind.get(kind) ?? []), section]);
+    if (kind) {
+      byKind.set(kind, [...(byKind.get(kind) ?? []), section]);
+    }
   }
   const first = (kind: SectionKind) => byKind.get(kind)?.[0];
 
   const directives = parseDirectives(first('changelog')?.content ?? '');
-  if (directives.skip) return { kind: 'skip', reason: 'the Changelog section says skip' };
+  if (directives.skip) {
+    return { kind: 'skip', reason: 'the Changelog section says skip' };
+  }
 
   const warnings = [...directives.warnings];
   const parsedTitle = parseTitle(pr.title);
@@ -491,7 +513,9 @@ export function pullRequestToEntry(
     parsedTitle.prefixType ??
     (internal ? 'improvement' : undefined) ??
     verb?.type;
-  if (type === verb?.type && verb?.tag) derivedTags.push(verb.tag);
+  if (type === verb?.type && verb?.tag) {
+    derivedTags.push(verb.tag);
+  }
   if (!type) {
     warnings.push(
       `No change type found, so it defaults to "${config.ingest.defaultType}". Tick one in the Changelog section, add a label, or use a conventional title such as "feat: ...".`,
@@ -508,7 +532,7 @@ export function pullRequestToEntry(
     warnings.push('Add an "## Intent" section that explains why this change exists.');
   }
 
-  const visuals: Visual[] = (byKind.get('visuals') ?? []).flatMap((section) =>
+  const visuals: Array<Visual> = (byKind.get('visuals') ?? []).flatMap((section) =>
     parseVisuals(section.content),
   );
 
@@ -524,12 +548,17 @@ export function pullRequestToEntry(
     280,
   );
 
-  const bodyParts: string[] = [];
-  if (intent.trim()) bodyParts.push(`## Intent\n\n${intent.trim()}`);
-  if (changes) bodyParts.push(`## What changed\n\n${changes}`);
+  const bodyParts: Array<string> = [];
+  if (intent.trim()) {
+    bodyParts.push(`## Intent\n\n${intent.trim()}`);
+  }
+  if (changes) {
+    bodyParts.push(`## What changed\n\n${changes}`);
+  }
   for (const section of byKind.get('extra') ?? []) {
-    if (section.content.trim())
+    if (section.content.trim()) {
       bodyParts.push(`## ${section.heading}\n\n${section.content.trim()}`);
+    }
   }
   const body = htmlImagesToMarkdown(bodyParts.join('\n\n'));
 

@@ -1,6 +1,7 @@
 import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
-import { createServer, type Server } from 'node:http';
+import { createServer } from 'node:http';
+import type { Server } from 'node:http';
 import path from 'node:path';
 import { normalizeBase } from './build.js';
 
@@ -43,16 +44,24 @@ export async function resolveRequest(
   } catch {
     return undefined;
   }
-  if (pathname.includes('\0')) return undefined;
+  if (pathname.includes('\0')) {
+    return undefined;
+  }
   const prefix = base === '/' ? '/' : base;
-  if (!(pathname === prefix.slice(0, -1) || pathname.startsWith(prefix))) return undefined;
+  if (!(pathname === prefix.slice(0, -1) || pathname.startsWith(prefix))) {
+    return undefined;
+  }
   const relative = pathname.slice(prefix.length);
   const target = path.resolve(dir, relative);
-  if (target !== dir && !target.startsWith(dir + path.sep)) return undefined;
+  if (target !== dir && !target.startsWith(dir + path.sep)) {
+    return undefined;
+  }
 
   for (const candidate of [target, path.join(target, 'index.html')]) {
     try {
-      if ((await stat(candidate)).isFile()) return candidate;
+      if ((await stat(candidate)).isFile()) {
+        return candidate;
+      }
     } catch {
       continue;
     }
@@ -98,7 +107,9 @@ export function serve(options: ServeOptions): Promise<Server> {
         .on('error', () => response.destroy())
         .pipe(response);
     })().catch(() => {
-      if (!response.headersSent) response.writeHead(500);
+      if (!response.headersSent) {
+        response.writeHead(500);
+      }
       response.end();
     });
   });

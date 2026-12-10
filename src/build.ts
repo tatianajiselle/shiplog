@@ -1,12 +1,14 @@
 import { createHash } from 'node:crypto';
 import type { Dirent } from 'node:fs';
-import { cp, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { cp, lstat, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { isNotFound, loadConfig, type Config } from './config.js';
+import { isNotFound, loadConfig } from './config.js';
+import type { Config } from './config.js';
 import { loadEntries } from './entries.js';
 import { ShiplogError } from './errors.js';
-import { renderSite, type OutputFile } from './render/site.js';
+import { renderSite } from './render/site.js';
+import type { OutputFile } from './render/site.js';
 import { VERSION } from './version.js';
 
 export const BUILD_MARKER = '.shiplog';
@@ -35,7 +37,7 @@ export interface BuildResult {
 }
 
 export function normalizeBase(base: string): string {
-  const trimmed = base.trim().replace(/^\/+|\/+$/g, '');
+  const trimmed = base.trim().replaceAll(/^\/+|\/+$/g, '');
   if (trimmed && !/^[\w\-./~%]+$/.test(trimmed)) {
     throw new ShiplogError(`Invalid base path "${base}"`);
   }
@@ -54,21 +56,27 @@ export async function readBundledAssets(): Promise<SiteAssets> {
   return { css, js };
 }
 
-async function prepareOutDir(out: string, protectedDirs: readonly string[]): Promise<void> {
+async function prepareOutDir(out: string, protectedDirs: ReadonlyArray<string>): Promise<void> {
   const forbidden = new Set([path.parse(out).root, os.homedir(), process.cwd()]);
-  if (forbidden.has(out)) throw new ShiplogError(`Refusing to build into ${out}`);
+  if (forbidden.has(out)) {
+    throw new ShiplogError(`Refusing to build into ${out}`);
+  }
   for (const dir of protectedDirs) {
     if (dir === out || dir.startsWith(out + path.sep)) {
       throw new ShiplogError(`Refusing to build into ${out}: it contains ${dir}`);
     }
   }
 
-  let names: string[] = [];
+  let names: Array<string> = [];
   try {
-    if (!(await stat(out)).isDirectory()) throw new ShiplogError(`${out} is not a directory`);
+    if (!(await stat(out)).isDirectory()) {
+      throw new ShiplogError(`${out} is not a directory`);
+    }
     names = await readdir(out);
   } catch (error) {
-    if (!isNotFound(error)) throw error;
+    if (!isNotFound(error)) {
+      throw error;
+    }
   }
   if (names.length > 0 && !names.includes(BUILD_MARKER)) {
     throw new ShiplogError(`Refusing to overwrite ${out}`, [
@@ -85,7 +93,7 @@ export interface RenderedProject {
   readonly base: string;
   readonly url: string | undefined;
   readonly entries: number;
-  readonly files: OutputFile[];
+  readonly files: Array<OutputFile>;
 }
 
 export async function renderProject(
@@ -170,23 +178,29 @@ export const SITE_ASSETS = [
   ...FONT_FILES.map((file) => `assets/fonts/${file}`),
 ] as const;
 
-export async function listMedia(entriesDir: string): Promise<string[]> {
+export async function listMedia(entriesDir: string): Promise<Array<string>> {
   const root = path.join(entriesDir, 'media');
-  const found: string[] = [];
+  const found: Array<string> = [];
   const walk = async (dir: string): Promise<void> => {
-    let names: Dirent[];
+    let names: Array<Dirent>;
     try {
       names = await readdir(dir, { withFileTypes: true });
     } catch (error) {
-      if (isNotFound(error)) return;
+      if (isNotFound(error)) {
+        return;
+      }
       throw error;
     }
     for (const entry of names) {
-      if (entry.name.startsWith('.')) continue;
+      if (entry.name.startsWith('.')) {
+        continue;
+      }
       const full = path.join(dir, entry.name);
-      if (entry.isDirectory()) await walk(full);
-      else if (entry.isFile())
+      if (entry.isDirectory()) {
+        await walk(full);
+      } else if (entry.isFile()) {
         found.push(path.relative(entriesDir, full).split(path.sep).join('/'));
+      }
     }
   };
   await walk(root);
@@ -197,9 +211,21 @@ async function copyMedia(from: string, to: string): Promise<void> {
   try {
     await cp(from, to, {
       recursive: true,
-      filter: (source) => !path.basename(source).startsWith('.'),
+      filter: async (source) => {
+        if (path.basename(source).startsWith('.')) {
+          return false;
+        }
+        if ((await lstat(source)).isSymbolicLink()) {
+          throw new ShiplogError(`${source} is a symbolic link`, [
+            'replace it with a regular file; shiplog does not copy links into the site',
+          ]);
+        }
+        return true;
+      },
     });
   } catch (error) {
-    if (!isNotFound(error)) throw error;
+    if (!isNotFound(error)) {
+      throw error;
+    }
   }
 }

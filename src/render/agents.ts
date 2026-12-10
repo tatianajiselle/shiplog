@@ -1,10 +1,5 @@
-import {
-  API_VERSION,
-  changelogJsonSchema,
-  type ApiEntry,
-  type ApiVisual,
-  type ChangelogApi,
-} from '../api.js';
+import { API_VERSION, changelogJsonSchema } from '../api.js';
+import type { ApiEntry, ApiVisual, ChangelogApi } from '../api.js';
 import { entryAudiences } from '../audience.js';
 import {
   AUDIENCE_LABELS,
@@ -13,14 +8,14 @@ import {
   isCompare,
   isDiagram,
   STAGE_LABELS,
-  type Entry,
-  type FootprintArea,
-  type Visual,
 } from '../schema.js';
+import type { Entry, FootprintArea, Visual } from '../schema.js';
 import { joinUrl, resolveAsset } from './assets.js';
-import { entryPath, href, type RenderContext } from './components.js';
+import { entryPath, href } from './components.js';
+import type { RenderContext } from './components.js';
 import { formatNumber, plural } from './format.js';
-import { groupPath, type Group } from './groups.js';
+import { groupPath } from './groups.js';
+import type { Group } from './groups.js';
 
 export const LLMS_PATH = 'llms.txt';
 export const LLMS_FULL_PATH = 'llms-full.txt';
@@ -41,11 +36,11 @@ function assetBase(ctx: RenderContext): string {
 }
 
 function oneLine(value: string): string {
-  return value.replace(/\s+/g, ' ').trim();
+  return value.replaceAll(/\s+/g, ' ').trim();
 }
 
 function linkText(value: string): string {
-  return oneLine(value).replace(/[\\[\]]/g, '\\$&');
+  return oneLine(value).replaceAll(/[\\[\]]/g, String.raw`\$&`);
 }
 
 function fence(language: string, content: string): string {
@@ -63,7 +58,9 @@ function mapOutsideFences(source: string, map: (line: string) => string): string
     .map((line) => {
       const marker = FENCE.exec(line)?.[1];
       if (open !== undefined) {
-        if (marker?.startsWith(open.charAt(0)) && marker.length >= open.length) open = undefined;
+        if (marker?.startsWith(open.charAt(0)) && marker.length >= open.length) {
+          open = undefined;
+        }
         return line;
       }
       if (marker) {
@@ -81,7 +78,9 @@ const REFERENCE_TARGET = /^(\s{0,3}\[(?:[^\]\\]|\\.)+\]:\s*)(<[^>]*>|\S+)/;
 function rebaseTarget(target: string, base: string): string {
   const bracketed = target.startsWith('<');
   const inner = bracketed ? target.slice(1, -1) : target;
-  if (inner.startsWith('#') || /^mailto:/i.test(inner)) return target;
+  if (inner.startsWith('#') || /^mailto:/i.test(inner)) {
+    return target;
+  }
   const resolved = resolveAsset(inner, base);
   return bracketed ? `<${resolved}>` : resolved;
 }
@@ -93,7 +92,7 @@ export function rebaseMarkdown(source: string, base: string): string {
       .map((part, index) =>
         index % 2 === 1
           ? part
-          : part.replace(
+          : part.replaceAll(
               INLINE_TARGET,
               (_, open: string, target: string) => open + rebaseTarget(target, base),
             ),
@@ -137,7 +136,7 @@ function apiVisual(visual: Visual, base: string): ApiVisual {
   return { kind: 'image', src: resolveAsset(visual.src, base), ...notes };
 }
 
-function byChurn(footprint: readonly FootprintArea[]): FootprintArea[] {
+function byChurn(footprint: ReadonlyArray<FootprintArea>): Array<FootprintArea> {
   return [...footprint].sort(
     (a, b) =>
       b.additions + b.deletions - (a.additions + a.deletions) || a.area.localeCompare(b.area),
@@ -176,13 +175,13 @@ export function apiEntry(ctx: RenderContext, entry: Entry): ApiEntry {
 }
 
 export interface AgentGroups {
-  readonly areas: readonly Group[];
-  readonly audiences: readonly Group[];
+  readonly areas: ReadonlyArray<Group>;
+  readonly audiences: ReadonlyArray<Group>;
 }
 
 export function changelogApi(
   ctx: RenderContext,
-  entries: readonly Entry[],
+  entries: ReadonlyArray<Entry>,
   groups: AgentGroups,
 ): ChangelogApi {
   const { config } = ctx;
@@ -226,7 +225,7 @@ export function changelogSchemaFile(ctx: RenderContext): string {
 
 export function changelogJsonFile(
   ctx: RenderContext,
-  entries: readonly Entry[],
+  entries: ReadonlyArray<Entry>,
   groups: AgentGroups,
 ): string {
   return `${JSON.stringify(changelogApi(ctx, entries, groups), null, 2)}\n`;
@@ -247,12 +246,12 @@ function visualMarkdown(visual: ApiVisual): string {
   }
 }
 
-function factLines(ctx: RenderContext, item: ApiEntry): string[] {
+function factLines(ctx: RenderContext, item: ApiEntry): Array<string> {
   const areas = item.footprint.map(
     (area) =>
       `${area.area} (${plural(area.files, 'file')}, +${formatNumber(area.additions)} −${formatNumber(area.deletions)})`,
   );
-  const facts: [string, string | undefined][] = [
+  const facts: Array<[string, string | undefined]> = [
     ['Date', item.date],
     ['Type', item.typeLabel],
     ['Stage', item.stage ? STAGE_LABELS[item.stage] : undefined],
@@ -290,7 +289,7 @@ function entryLine(ctx: RenderContext, entry: Entry): string {
   return `- [${linkText(data.title)}](${publicUrl(ctx, entryMarkdownPath(entry))}): ${data.date} · ${CHANGE_TYPE_LABELS[data.type]} · ${oneLine(data.summary)}`;
 }
 
-function intro(ctx: RenderContext, entries: readonly Entry[]): string {
+function intro(ctx: RenderContext, entries: ReadonlyArray<Entry>): string {
   const { config } = ctx;
   const description = config.description || `Changelog for ${config.title}.`;
   const span =
@@ -302,7 +301,7 @@ function intro(ctx: RenderContext, entries: readonly Entry[]): string {
 
 export function llmsTxt(
   ctx: RenderContext,
-  entries: readonly Entry[],
+  entries: ReadonlyArray<Entry>,
   groups: AgentGroups,
 ): string {
   const types = CHANGE_TYPES.map((type) => CHANGE_TYPE_LABELS[type]).join(', ');
@@ -342,7 +341,7 @@ export function llmsTxt(
   return `${sections.join('\n\n')}\n`;
 }
 
-function groupSection(ctx: RenderContext, heading: string, groups: readonly Group[]): string {
+function groupSection(ctx: RenderContext, heading: string, groups: ReadonlyArray<Group>): string {
   return [
     heading,
     '',
@@ -353,6 +352,6 @@ function groupSection(ctx: RenderContext, heading: string, groups: readonly Grou
   ].join('\n');
 }
 
-export function llmsFullTxt(ctx: RenderContext, entries: readonly Entry[]): string {
+export function llmsFullTxt(ctx: RenderContext, entries: ReadonlyArray<Entry>): string {
   return `${[intro(ctx, entries), ...entries.map((entry) => entryMarkdown(ctx, entry, 2).trim())].join('\n\n---\n\n')}\n`;
 }

@@ -41,7 +41,7 @@
     "bundle": "node scripts/bundle.mjs",
     "demo": "npm run build && node dist/cli.js build --root examples --out site",
     "typecheck": "tsc --noEmit && tsc -p src/client/tsconfig.json --noEmit",
-    "lint": "eslint .",
+    "lint": "oxlint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
@@ -55,16 +55,15 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@eslint/js": "^10.0.1",
+    "@cloudflare/oxlint-config": "^0.2.0",
     "@types/markdown-it": "^14.2.0",
     "@types/node": "^20.19.43",
     "@types/picomatch": "^4.0.3",
     "esbuild": "^0.28.2",
-    "eslint": "^10.16.0",
-    "globals": "^17.15.0",
+    "oxlint": "^1.97.0",
     "prettier": "^3.10.2",
+    "tsrs": "^7.1.0-beta.tsrs2",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.74.0",
     "vitest": "^4.1.12"
   }
 }

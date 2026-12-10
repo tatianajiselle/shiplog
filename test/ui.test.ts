@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { parseConfig } from '../src/config.js';
 import { activityChart, weeklyActivity } from '../src/render/activity.js';
 import { renderSite } from '../src/render/site.js';
-import { frontmatterSchema, type Entry, type FrontmatterInput } from '../src/schema.js';
+import { frontmatterSchema } from '../src/schema.js';
+import type { Entry, FrontmatterInput } from '../src/schema.js';
 
 function entry(slug: string, data: Partial<FrontmatterInput> = {}): Entry {
   return {
@@ -19,7 +20,7 @@ function entry(slug: string, data: Partial<FrontmatterInput> = {}): Entry {
   };
 }
 
-function render(entries: Entry[]) {
+function render(entries: Array<Entry>) {
   const files = renderSite({
     entries,
     config: parseConfig({
@@ -35,7 +36,9 @@ function render(entries: Entry[]) {
   });
   return (path: string) => {
     const file = files.find((candidate) => candidate.path === path);
-    if (!file) throw new Error(`missing ${path}`);
+    if (!file) {
+      throw new Error(`missing ${path}`);
+    }
     return file.content;
   };
 }

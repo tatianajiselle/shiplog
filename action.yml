@@ -65,6 +65,7 @@ runs:
         INPUT_PR: ${{ inputs.pr }}
         INPUT_DEPLOY: ${{ inputs.deploy }}
         INPUT_URL: ${{ inputs.url }}
+        INPUT_BRANCH: ${{ inputs.branch }}
       run: |
         set -euo pipefail
         case "$INPUT_COMMAND" in
@@ -83,13 +84,17 @@ runs:
           echo "::error::pr must be a pull request number, got '$INPUT_PR'"
           exit 1
         fi
+        if [[ "$INPUT_BRANCH" == -* ]] || ! git check-ref-format --branch "$INPUT_BRANCH" > /dev/null 2>&1; then
+          echo "::error::branch must be a valid branch name, got '$INPUT_BRANCH'"
+          exit 1
+        fi
         if [[ "$INPUT_COMMAND" == "preview" && -z "$INPUT_PR" ]]; then
           echo "::error::preview needs a pr number"
           exit 1
         fi
 
     - name: Set up Node.js
-      uses: actions/setup-node@v7
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
       with:
         node-version: 22
 
@@ -177,7 +182,7 @@ runs:
     - name: Configure Pages
       id: pages
       if: inputs.command == 'publish' && inputs.deploy == 'pages'
-      uses: actions/configure-pages@v6
+      uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d
 
     - name: Prepare entries branch
       id: data

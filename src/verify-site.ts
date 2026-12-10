@@ -27,11 +27,11 @@ const ENTITIES: Record<string, string> = {
 };
 
 function unescapeAttr(value: string): string {
-  return value.replace(/&(amp|lt|gt|quot|#39|#96);/g, (entity) => ENTITIES[entity] ?? entity);
+  return value.replaceAll(/&(amp|lt|gt|quot|#39|#96);/g, (entity) => ENTITIES[entity] ?? entity);
 }
 
-function htmlTargets(content: string): string[] {
-  const targets: string[] = [];
+function htmlTargets(content: string): Array<string> {
+  const targets: Array<string> = [];
   for (const tag of content.matchAll(HTML_TAG)) {
     for (const attr of tag[0].matchAll(HTML_ATTR)) {
       targets.push(unescapeAttr(attr[2] ?? ''));
@@ -40,13 +40,15 @@ function htmlTargets(content: string): string[] {
   return targets;
 }
 
-function markdownTargets(content: string): string[] {
-  const targets: string[] = [];
+function markdownTargets(content: string): Array<string> {
+  const targets: Array<string> = [];
   let open: string | undefined;
   for (const line of content.split('\n')) {
     const marker = FENCE.exec(line)?.[1];
     if (open !== undefined) {
-      if (marker?.startsWith(open.charAt(0)) && marker.length >= open.length) open = undefined;
+      if (marker?.startsWith(open.charAt(0)) && marker.length >= open.length) {
+        open = undefined;
+      }
       continue;
     }
     if (marker) {
@@ -57,9 +59,13 @@ function markdownTargets(content: string): string[] {
       .split(/(`+[^`]*`+)/)
       .filter((_, index) => index % 2 === 0)
       .join('');
-    for (const match of outsideCode.matchAll(MD_INLINE)) targets.push(match[1] ?? '');
+    for (const match of outsideCode.matchAll(MD_INLINE)) {
+      targets.push(match[1] ?? '');
+    }
     const reference = MD_REFERENCE.exec(outsideCode)?.[1];
-    if (reference) targets.push(reference);
+    if (reference) {
+      targets.push(reference);
+    }
   }
   return targets.map((target) =>
     target.startsWith('<') && target.endsWith('>') ? target.slice(1, -1) : target,
@@ -75,7 +81,9 @@ function resolveTarget(
   url: string | undefined,
 ): Resolution {
   const trimmed = target.trim();
-  if (trimmed === '' || trimmed.startsWith('#')) return { kind: 'skip' };
+  if (trimmed === '' || trimmed.startsWith('#')) {
+    return { kind: 'skip' };
+  }
   const clean = trimmed.replace(/[?#].*$/, '');
   let rest: string;
   if (url !== undefined && (clean === url || clean.startsWith(`${url}/`))) {
@@ -83,12 +91,18 @@ function resolveTarget(
   } else if (SCHEME.test(clean) || clean.startsWith('//')) {
     return { kind: 'skip' };
   } else if (clean.startsWith('/')) {
-    if (!(clean === base.slice(0, -1) || clean.startsWith(base))) return { kind: 'outside' };
+    if (!(clean === base.slice(0, -1) || clean.startsWith(base))) {
+      return { kind: 'outside' };
+    }
     rest = clean.slice(base.length);
   } else {
     rest = path.posix.join(path.posix.dirname(from), clean);
-    if (rest === '..' || rest.startsWith('../')) return { kind: 'outside' };
-    if (rest === '.' || rest === './') rest = '';
+    if (rest === '..' || rest.startsWith('../')) {
+      return { kind: 'outside' };
+    }
+    if (rest === '.' || rest === './') {
+      rest = '';
+    }
   }
   try {
     return { kind: 'internal', path: decodeURIComponent(rest) };
@@ -105,7 +119,7 @@ function exists(available: ReadonlySet<string>, target: string): boolean {
   return available.has(normalized) || available.has(`${normalized}/index.html`);
 }
 
-function checkApi(content: string): string[] {
+function checkApi(content: string): Array<string> {
   let data: unknown;
   try {
     data = JSON.parse(content);
@@ -120,10 +134,12 @@ function checkApi(content: string): string[] {
     : describeIssues(result.error).map((issue) => `changelog.json: ${issue}`);
 }
 
-function apiTargets(content: string): string[] {
+function apiTargets(content: string): Array<string> {
   try {
     const result = changelogApiSchema.safeParse(JSON.parse(content));
-    if (!result.success) return [];
+    if (!result.success) {
+      return [];
+    }
     return result.data.entries.flatMap((entry) => [
       entry.url,
       entry.markdownUrl,
@@ -140,14 +156,20 @@ function apiTargets(content: string): string[] {
   }
 }
 
-export function verifySite(files: readonly OutputFile[], options: VerifyOptions): string[] {
+export function verifySite(
+  files: ReadonlyArray<OutputFile>,
+  options: VerifyOptions,
+): Array<string> {
   const url = options.url?.replace(/\/+$/, '');
   const available = new Set<string>([...files.map((file) => file.path), ...options.extraPaths]);
-  const problems: string[] = [];
+  const problems: Array<string> = [];
 
   const api = files.find((file) => file.path === 'changelog.json');
-  if (api) problems.push(...checkApi(api.content));
-  else problems.push('changelog.json: missing');
+  if (api) {
+    problems.push(...checkApi(api.content));
+  } else {
+    problems.push('changelog.json: missing');
+  }
 
   const schema = files.find((file) => file.path === 'changelog.schema.json');
   if (schema) {
@@ -159,7 +181,7 @@ export function verifySite(files: readonly OutputFile[], options: VerifyOptions)
   }
 
   for (const file of files) {
-    let targets: string[];
+    let targets: Array<string>;
     if (file.path.endsWith('.html')) {
       targets = htmlTargets(file.content);
       let index = 0;
@@ -181,10 +203,14 @@ export function verifySite(files: readonly OutputFile[], options: VerifyOptions)
 
     const seen = new Set<string>();
     for (const target of targets) {
-      if (seen.has(target)) continue;
+      if (seen.has(target)) {
+        continue;
+      }
       seen.add(target);
       const resolved = resolveTarget(target, file.path, options.base, url);
-      if (resolved.kind === 'skip') continue;
+      if (resolved.kind === 'skip') {
+        continue;
+      }
       if (resolved.kind === 'outside') {
         problems.push(`${file.path}: link "${target}" points outside the site`);
       } else if (!exists(available, resolved.path)) {

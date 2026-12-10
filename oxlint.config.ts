@@ -1,0 +1,36 @@
+import cloudflare from '@cloudflare/oxlint-config';
+import { defineConfig } from 'oxlint';
+
+export default defineConfig({
+  extends: [cloudflare],
+  env: cloudflare.env,
+  ignorePatterns: [
+    ...cloudflare.ignorePatterns,
+    'dist/**',
+    'dist-action/**',
+    'site/**',
+    'coverage/**',
+  ],
+  overrides: [
+    {
+      files: ['test/**'],
+      rules: {
+        'typescript/no-unsafe-type-assertion': 'off',
+        'unicorn/consistent-function-scoping': 'off',
+      },
+    },
+    {
+      files: ['src/client/**'],
+      rules: {
+        'unicorn/prefer-top-level-await': 'off',
+        '@nkzw/no-instanceof': 'off',
+      },
+    },
+  ],
+  rules: {
+    'typescript/restrict-template-expressions': ['error', { allowNumber: true }],
+    'quality/no-conditional-empty-object-spread': 'off',
+    'quality/no-known-value-widening': 'off',
+    'quality/no-unsafe-dictionary-type': 'off',
+  },
+});

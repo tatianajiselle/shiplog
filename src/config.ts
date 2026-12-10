@@ -7,7 +7,7 @@ import { AUDIENCES, CHANGE_TYPES } from './schema.js';
 export const CONFIG_FILE = 'shiplog.config.json';
 
 export const DEFAULT_DIAGRAM_SCRIPT =
-  'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  'https://cdn.jsdelivr.net/npm/mermaid@11.17.2/dist/mermaid.esm.min.mjs';
 
 const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'must be a #rrggbb color');
 
@@ -120,7 +120,9 @@ export async function loadConfig(root: string): Promise<LoadedConfig> {
   try {
     text = await readFile(file, 'utf8');
   } catch (error) {
-    if (isNotFound(error)) return { config: parseConfig({}), root, file: undefined };
+    if (isNotFound(error)) {
+      return { config: parseConfig({}), root, file: undefined };
+    }
     throw error;
   }
   let json: unknown;

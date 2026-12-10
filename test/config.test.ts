@@ -10,7 +10,9 @@ describe('config', () => {
     const config = parseConfig({});
     expect(config).toMatchObject({ title: 'Changelog', entries: 'changelog', basePath: '/' });
     expect(config.ingest.skipLabels).toContain('skip-changelog');
-    expect(config.diagrams.script).toMatch(/^https:\/\/cdn\.jsdelivr\.net\/npm\/mermaid@11\//);
+    expect(config.diagrams.script).toMatch(
+      /^https:\/\/cdn\.jsdelivr\.net\/npm\/mermaid@11\.\d+\.\d+\//,
+    );
   });
 
   it('rejects unknown keys, bad colors and duplicate areas with readable messages', () => {

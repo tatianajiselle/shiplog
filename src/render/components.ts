@@ -6,19 +6,22 @@ import {
   isCompare,
   isDiagram,
   STAGE_LABELS,
-  type ChangeType,
-  type CompareVisual,
-  type DiagramVisual,
-  type Entry,
-  type FootprintArea,
-  type ImageVisual,
-  type Stage,
-  type Visual,
+} from '../schema.js';
+import type {
+  ChangeType,
+  CompareVisual,
+  DiagramVisual,
+  Entry,
+  FootprintArea,
+  ImageVisual,
+  Stage,
+  Visual,
 } from '../schema.js';
 import { resolveAsset } from './assets.js';
 import { diagramSource } from './diagram.js';
 import { formatDay, formatNumber, plural, shortSha } from './format.js';
-import { html, raw, type SafeHtml } from './html.js';
+import { html, raw } from './html.js';
+import type { SafeHtml } from './html.js';
 import { areaColor } from './palette.js';
 
 function signed(sign: '+' | '−', value: number): string {
@@ -58,7 +61,9 @@ export function typeBadge(type: ChangeType): SafeHtml {
 }
 
 export function stageBadge(stage: Stage | undefined): SafeHtml {
-  if (!stage) return raw('');
+  if (!stage) {
+    return raw('');
+  }
   return html`<span class="badge badge-stage" data-stage="${stage}">${STAGE_LABELS[stage]}</span>`;
 }
 
@@ -90,7 +95,7 @@ export interface FootprintTotals {
   readonly deletions: number;
 }
 
-export function footprintTotals(footprint: readonly FootprintArea[]): FootprintTotals {
+export function footprintTotals(footprint: ReadonlyArray<FootprintArea>): FootprintTotals {
   return footprint.reduce(
     (sum, area) => ({
       files: sum.files + area.files,
@@ -101,11 +106,11 @@ export function footprintTotals(footprint: readonly FootprintArea[]): FootprintT
   );
 }
 
-function sortedFootprint(footprint: readonly FootprintArea[]): FootprintArea[] {
+function sortedFootprint(footprint: ReadonlyArray<FootprintArea>): Array<FootprintArea> {
   return [...footprint].sort((a, b) => churn(b) - churn(a) || a.area.localeCompare(b.area));
 }
 
-function footprintLabel(footprint: readonly FootprintArea[]): string {
+function footprintLabel(footprint: ReadonlyArray<FootprintArea>): string {
   const totals = footprintTotals(footprint);
   return `Change footprint: ${plural(footprint.length, 'area')}, ${plural(totals.files, 'file')}, ${formatNumber(totals.additions)} additions, ${formatNumber(totals.deletions)} deletions`;
 }
@@ -117,7 +122,10 @@ function delta(additions: number, deletions: number): SafeHtml {
   >`;
 }
 
-export function footprintBar(ctx: RenderContext, footprint: readonly FootprintArea[]): SafeHtml {
+export function footprintBar(
+  ctx: RenderContext,
+  footprint: ReadonlyArray<FootprintArea>,
+): SafeHtml {
   const areas = sortedFootprint(footprint);
   const total = areas.reduce((sum, area) => sum + churn(area), 0);
   const segments = areas.map((area) => {
@@ -136,9 +144,11 @@ export function footprintBar(ctx: RenderContext, footprint: readonly FootprintAr
 
 export function footprintCompact(
   ctx: RenderContext,
-  footprint: readonly FootprintArea[],
+  footprint: ReadonlyArray<FootprintArea>,
 ): SafeHtml {
-  if (footprint.length === 0) return raw('');
+  if (footprint.length === 0) {
+    return raw('');
+  }
   const areas = sortedFootprint(footprint);
   const totals = footprintTotals(areas);
   const shown = areas.slice(0, 3);
@@ -165,8 +175,13 @@ export function footprintCompact(
     </div>`;
 }
 
-export function footprintDetail(ctx: RenderContext, footprint: readonly FootprintArea[]): SafeHtml {
-  if (footprint.length === 0) return raw('');
+export function footprintDetail(
+  ctx: RenderContext,
+  footprint: ReadonlyArray<FootprintArea>,
+): SafeHtml {
+  if (footprint.length === 0) {
+    return raw('');
+  }
   const areas = sortedFootprint(footprint);
   const totals = footprintTotals(areas);
   const total = totals.additions + totals.deletions;
@@ -298,14 +313,18 @@ export function visualBlock(
   options: { eager?: boolean; linked?: boolean } = {},
 ): SafeHtml {
   const eager = options.eager ?? false;
-  if (isDiagram(visual)) return diagramVisual(visual);
+  if (isDiagram(visual)) {
+    return diagramVisual(visual);
+  }
   return isCompare(visual)
     ? compareVisual(ctx, visual, eager)
     : imageVisual(ctx, visual, eager, options.linked ?? false);
 }
 
 export function tagList(entry: Entry): SafeHtml {
-  if (entry.data.tags.length === 0) return raw('');
+  if (entry.data.tags.length === 0) {
+    return raw('');
+  }
   return html`<ul class="tags" aria-label="Tags">
     ${entry.data.tags.map((tag) => html`<li class="tag">${tag}</li>`)}
   </ul>`;
@@ -330,7 +349,7 @@ function searchText(ctx: RenderContext, entry: Entry): string {
   ]
     .join(' ')
     .toLowerCase()
-    .replace(/\s+/g, ' ')
+    .replaceAll(/\s+/g, ' ')
     .trim();
 }
 
@@ -381,7 +400,7 @@ export function factList(ctx: RenderContext, entry: Entry): SafeHtml {
     data.commit && ctx.config.repo
       ? `https://github.com/${ctx.config.repo}/commit/${data.commit}`
       : undefined;
-  const facts: { label: string; value: SafeHtml }[] = [
+  const facts: Array<{ label: string; value: SafeHtml }> = [
     {
       label: 'Shipped',
       value: html`<time datetime="${data.date}">${formatDay(data.date)}</time>`,

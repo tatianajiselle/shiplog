@@ -4,9 +4,15 @@ const UNSAFE = /^\s*(javascript|vbscript|data|file):/i;
 
 export function resolveAsset(src: string, base: string): string {
   const trimmed = src.trim();
-  if (UNSAFE.test(trimmed)) return '#';
-  if (ABSOLUTE.test(trimmed)) return trimmed;
-  if (SCHEME.test(trimmed) || trimmed.startsWith('#')) return trimmed;
+  if (UNSAFE.test(trimmed)) {
+    return '#';
+  }
+  if (ABSOLUTE.test(trimmed)) {
+    return trimmed;
+  }
+  if (SCHEME.test(trimmed) || trimmed.startsWith('#')) {
+    return trimmed;
+  }
   return `${base}${trimmed.replace(/^(\.\/)+/, '').replace(/^\/+/, '')}`;
 }
 

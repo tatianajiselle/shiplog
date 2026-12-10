@@ -1,14 +1,17 @@
 #!/usr/bin/env node
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { parseArgs, type ParseArgsConfig } from 'node:util';
+import { parseArgs } from 'node:util';
+import type { ParseArgsConfig } from 'node:util';
 import { buildSite, listMedia, renderProject, resolveEntriesDir, SITE_ASSETS } from './build.js';
-import { loadConfig, type Config } from './config.js';
+import { loadConfig } from './config.js';
+import type { Config } from './config.js';
 import { loadEntries } from './entries.js';
 import { ShiplogError } from './errors.js';
 import { fetchPullRequest, listMergedPullRequests } from './github.js';
 import { ingestPullRequest, renderEntryFile } from './ingest.js';
-import { parsePullRequest, pullRequestToEntry, toSerializable, type GhPullRequest } from './pr.js';
+import { parsePullRequest, pullRequestToEntry, toSerializable } from './pr.js';
+import type { GhPullRequest } from './pr.js';
 import { createEntry, init } from './scaffold.js';
 import { serve } from './serve.js';
 import { verifySite } from './verify-site.js';
@@ -140,7 +143,9 @@ async function readPullRequest(
   },
   config: Config,
 ): Promise<GhPullRequest> {
-  if (values.file && values.pr) throw new UsageError('use either --pr or --file, not both');
+  if (values.file && values.pr) {
+    throw new UsageError('use either --pr or --file, not both');
+  }
   if (values.file) {
     const text = values.file === '-' ? await readStdin() : await readFile(values.file, 'utf8');
     let json: unknown;
@@ -153,14 +158,18 @@ async function readPullRequest(
     }
     return parsePullRequest(json, values.file);
   }
-  if (values.pr)
+  if (values.pr) {
     return fetchPullRequest(parsePositiveInt(values.pr, '--pr'), values.repo ?? config.repo);
+  }
   throw new UsageError('pass --pr <number> or --file <pr.json>');
 }
 
 async function readStdin(): Promise<string> {
-  const chunks: Buffer[] = [];
-  for await (const chunk of process.stdin) chunks.push(chunk as Buffer);
+  const chunks: Array<Buffer> = [];
+  for await (const chunk of process.stdin) {
+    const data: unknown = chunk;
+    chunks.push(Buffer.isBuffer(data) ? data : Buffer.from(String(data)));
+  }
   return Buffer.concat(chunks).toString('utf8');
 }
 
@@ -174,7 +183,9 @@ function previewMarkdown(pr: GhPullRequest, config: Config): { text: string; war
   }
   const { entry } = conversion;
   const lines = ['### Shiplog preview', ''];
-  for (const warning of entry.warnings) lines.push(`> [!WARNING]\n> ${warning}`, '');
+  for (const warning of entry.warnings) {
+    lines.push(`> [!WARNING]\n> ${warning}`, '');
+  }
   lines.push(
     `**${entry.data.title}** · \`${entry.data.type}\`${entry.data.stage ? ` · \`${entry.data.stage}\`` : ''}`,
     '',
@@ -188,8 +199,9 @@ function previewMarkdown(pr: GhPullRequest, config: Config): { text: string; war
     }
     lines.push('');
   }
-  if (entry.data.visuals.length > 0)
+  if (entry.data.visuals.length > 0) {
     lines.push(`${entry.data.visuals.length} visual(s) attached.`, '');
+  }
   lines.push(
     '<details><summary>Entry file</summary>',
     '',
@@ -203,7 +215,7 @@ function previewMarkdown(pr: GhPullRequest, config: Config): { text: string; war
   return { text: lines.join('\n'), warnings: entry.warnings.length };
 }
 
-async function run(argv: readonly string[]): Promise<number> {
+async function run(argv: ReadonlyArray<string>): Promise<number> {
   const [first, ...rest] = argv;
   if (first === '--version' || first === '-v') {
     process.stdout.write(`${VERSION}\n`);
@@ -213,14 +225,23 @@ async function run(argv: readonly string[]): Promise<number> {
     process.stdout.write(HELP);
     return 0;
   }
-  if (!isCommand(first)) throw new UsageError(`Unknown command "${first}"`, ['run shiplog --help']);
+  if (!isCommand(first)) {
+    throw new UsageError(`Unknown command "${first}"`, ['run shiplog --help']);
+  }
 
-  const { values, positionals } = parseArgs({
+  const parsed = parseArgs({
     args: [...rest],
     options: { ...GLOBAL_OPTIONS, ...COMMAND_OPTIONS[first] },
     allowPositionals: first === 'new',
     strict: true,
-  }) as { values: Record<string, string | boolean | undefined>; positionals: string[] };
+  });
+  const values: Record<string, string | boolean | undefined> = {};
+  for (const [key, value] of Object.entries(parsed.values)) {
+    if (typeof value === 'string' || typeof value === 'boolean') {
+      values[key] = value;
+    }
+  }
+  const { positionals } = parsed;
 
   if (values.help) {
     process.stdout.write(`${COMMAND_HELP[first] ?? HELP}\n`);
@@ -249,7 +270,9 @@ async function run(argv: readonly string[]): Promise<number> {
     }
     case 'new': {
       const title = positionals.join(' ').trim();
-      if (!title) throw new UsageError('shiplog new needs a title', [COMMAND_HELP.new ?? '']);
+      if (!title) {
+        throw new UsageError('shiplog new needs a title', [COMMAND_HELP.new ?? '']);
+      }
       const { entriesDir } = await context(globals);
       const file = await createEntry({
         dir: entriesDir,
@@ -278,8 +301,9 @@ async function run(argv: readonly string[]): Promise<number> {
       process.stdout.write(
         `${green(result.status)} ${path.relative(process.cwd(), result.file)}\n`,
       );
-      for (const warning of result.entry.warnings)
+      for (const warning of result.entry.warnings) {
         process.stderr.write(`${yellow('warning')} ${warning}\n`);
+      }
       if (process.env.GITHUB_OUTPUT) {
         const { appendFile } = await import('node:fs/promises');
         await appendFile(process.env.GITHUB_OUTPUT, `entry=${result.file}\n`);
@@ -331,7 +355,9 @@ async function run(argv: readonly string[]): Promise<number> {
           ? 1
           : 0;
       }
-      if (format !== 'markdown') throw new UsageError('--format must be markdown or json');
+      if (format !== 'markdown') {
+        throw new UsageError('--format must be markdown or json');
+      }
       const { text, warnings } = previewMarkdown(pr, config);
       process.stdout.write(text);
       return bool('strict') && warnings > 0 ? 1 : 0;
@@ -388,7 +414,7 @@ async function run(argv: readonly string[]): Promise<number> {
       const port = parsePositiveInt(str('port'), '--port');
       await serve({ dir: str('dir') ?? 'site', port, base });
       process.stdout.write(
-        `${green('serving')} http://localhost:${port}${base === '/' ? '/' : `/${base.replace(/^\/+|\/+$/g, '')}/`}\n`,
+        `${green('serving')} http://localhost:${port}${base === '/' ? '/' : `/${base.replaceAll(/^\/+|\/+$/g, '')}/`}\n`,
       );
       return 0;
     }
@@ -396,45 +422,43 @@ async function run(argv: readonly string[]): Promise<number> {
 }
 
 async function mapLimit<T, R>(
-  items: readonly T[],
+  items: ReadonlyArray<T>,
   limit: number,
   fn: (item: T) => Promise<R>,
-): Promise<R[]> {
+): Promise<Array<R>> {
   const results = new Array<R>(items.length);
-  let next = 0;
+  const queue = items.entries();
   const worker = async () => {
-    while (next < items.length) {
-      const index = next++;
-      results[index] = await fn(items[index] as T);
+    for (const [index, item] of queue) {
+      results[index] = await fn(item);
     }
   };
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
   return results;
 }
 
-run(process.argv.slice(2)).then(
-  (code) => {
-    process.exitCode = code;
-  },
-  (error: unknown) => {
-    if (error instanceof ShiplogError) {
-      process.stderr.write(`${red('error')} ${error.format()}\n`);
-      process.exitCode = error instanceof UsageError ? 2 : 1;
-      return;
-    }
-    if (
-      error instanceof Error &&
-      'code' in error &&
-      typeof error.code === 'string' &&
-      error.code.startsWith('ERR_PARSE_ARGS')
-    ) {
-      process.stderr.write(`${red('error')} ${error.message}\n`);
-      process.exitCode = 2;
-      return;
-    }
-    process.stderr.write(
-      `${red('error')} ${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`,
-    );
-    process.exitCode = 1;
-  },
-);
+function report(error: unknown): number {
+  if (error instanceof ShiplogError) {
+    process.stderr.write(`${red('error')} ${error.format()}\n`);
+    return error instanceof UsageError ? 2 : 1;
+  }
+  if (
+    error instanceof Error &&
+    'code' in error &&
+    typeof error.code === 'string' &&
+    error.code.startsWith('ERR_PARSE_ARGS')
+  ) {
+    process.stderr.write(`${red('error')} ${error.message}\n`);
+    return 2;
+  }
+  process.stderr.write(
+    `${red('error')} ${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`,
+  );
+  return 1;
+}
+
+try {
+  process.exitCode = await run(process.argv.slice(2));
+} catch (error: unknown) {
+  process.exitCode = report(error);
+}
