@@ -13,7 +13,6 @@ export default defineConfig({
   ],
   rules: {
     'typescript/restrict-template-expressions': ['error', { allowNumber: true }],
-    'quality/no-conditional-empty-object-spread': 'off',
     'typescript/no-unsafe-type-assertion': 'off',
     'quality/no-known-value-widening': 'off',
     'quality/no-unsafe-dictionary-type': 'off',
@@ -28,5 +27,6 @@ export default defineConfig({
     'quality/no-unknown-returns': 'off',
     'no-promise-executor-return': 'off',
     '@nkzw/no-instanceof': 'off',
+    'quality/no-conditional-empty-object-spread': 'off',
   },
 });
