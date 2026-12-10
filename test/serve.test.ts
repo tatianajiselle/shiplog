@@ -59,7 +59,9 @@ describe('serve', () => {
       expect(await missing.text()).toBe('missing');
       expect((await fetch(`${base}/`, { method: 'POST' })).status).toBe(405);
     } finally {
-      await new Promise((resolve) => server.close(resolve));
+      await new Promise((resolve) => {
+        server.close(resolve);
+      });
     }
   });
 });
