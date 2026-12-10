@@ -29,10 +29,14 @@ export function areaSlugs(names: Iterable<string>): Map<string, string> {
   const slugs = new Map<string, string>();
   const taken = new Set<string>();
   for (const name of names) {
-    if (slugs.has(name)) continue;
+    if (slugs.has(name)) {
+      continue;
+    }
     const base = slugify(name) === 'change' ? 'area' : slugify(name);
     let slug = base;
-    for (let n = 2; taken.has(slug); n++) slug = `${base}-${String(n)}`;
+    for (let n = 2; taken.has(slug); n++) {
+      slug = `${base}-${String(n)}`;
+    }
     taken.add(slug);
     slugs.set(name, slug);
   }

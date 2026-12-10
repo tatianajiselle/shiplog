@@ -111,10 +111,14 @@ describe('renderSite', () => {
     for (const file of files) {
       if (file.path === 'feed.json') {
         const feed = JSON.parse(file.content) as { items: { content_html: string }[] };
-        for (const item of feed.items) expect(item.content_html).not.toContain('<script>');
+        for (const item of feed.items) {
+          expect(item.content_html).not.toContain('<script>');
+        }
         continue;
       }
-      if (!/\.(html|xml)$/.test(file.path)) continue;
+      if (!/\.(html|xml)$/.test(file.path)) {
+        continue;
+      }
       expect(file.content, file.path).not.toContain('<script>alert(1)</script>');
     }
   });

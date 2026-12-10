@@ -17,7 +17,9 @@ export async function listEntryFiles(dir: string): Promise<string[]> {
   try {
     names = await readdir(dir);
   } catch (error) {
-    if (isNotFound(error)) return [];
+    if (isNotFound(error)) {
+      return [];
+    }
     throw error;
   }
   return names
@@ -50,7 +52,9 @@ export async function loadEntries(dir: string, options: LoadOptions = {}): Promi
     try {
       entries.push(parseEntry(await readFile(file, 'utf8'), file));
     } catch (error) {
-      if (!(error instanceof ShiplogError)) throw error;
+      if (!(error instanceof ShiplogError)) {
+        throw error;
+      }
       problems.push(...flatten(error));
     }
   }
@@ -58,9 +62,13 @@ export async function loadEntries(dir: string, options: LoadOptions = {}): Promi
   const seenPrs = new Map<number, string>();
   for (const entry of entries) {
     const number = entry.data.pr?.number;
-    if (number === undefined) continue;
+    if (number === undefined) {
+      continue;
+    }
     const previous = seenPrs.get(number);
-    if (previous) problems.push(`${entry.file}: PR #${number} is already used by ${previous}`);
+    if (previous) {
+      problems.push(`${entry.file}: PR #${number} is already used by ${previous}`);
+    }
     seenPrs.set(number, entry.file);
   }
 
@@ -72,7 +80,9 @@ export async function loadEntries(dir: string, options: LoadOptions = {}): Promi
 }
 
 function flatten(error: ShiplogError): string[] {
-  if (error.details.length === 0) return [error.message];
+  if (error.details.length === 0) {
+    return [error.message];
+  }
   return error.details.map((detail) => `${error.message}: ${detail}`);
 }
 
@@ -94,8 +104,11 @@ export function groupByDay(entries: readonly Entry[]): DayGroup[] {
   const groups: { date: string; entries: Entry[] }[] = [];
   for (const entry of entries) {
     const last = groups.at(-1);
-    if (last?.date === entry.data.date) last.entries.push(entry);
-    else groups.push({ date: entry.data.date, entries: [entry] });
+    if (last?.date === entry.data.date) {
+      last.entries.push(entry);
+    } else {
+      groups.push({ date: entry.data.date, entries: [entry] });
+    }
   }
   return groups;
 }

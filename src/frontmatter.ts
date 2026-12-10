@@ -31,8 +31,12 @@ export function serializeFrontmatter(data: Record<string, unknown>, body: string
 function stripEmpty(data: Record<string, unknown>): Record<string, unknown> {
   return Object.fromEntries(
     Object.entries(data).filter(([, value]) => {
-      if (value === undefined || value === null) return false;
-      if (Array.isArray(value) && value.length === 0) return false;
+      if (value === undefined || value === null) {
+        return false;
+      }
+      if (Array.isArray(value) && value.length === 0) {
+        return false;
+      }
       return true;
     }),
   );

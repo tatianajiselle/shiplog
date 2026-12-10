@@ -73,7 +73,9 @@ export function toPlainText(markdown: string): string {
 }
 
 export function truncate(text: string, max: number): string {
-  if (text.length <= max) return text;
+  if (text.length <= max) {
+    return text;
+  }
   const cut = text.slice(0, max - 1);
   const space = cut.lastIndexOf(' ');
   return `${(space > max * 0.6 ? cut.slice(0, space) : cut).replace(/[\s,;:.-]+$/, '')}…`;
@@ -82,7 +84,9 @@ export function truncate(text: string, max: number): string {
 export function firstParagraph(markdown: string): string {
   for (const block of markdown.split(/\r?\n\s*\r?\n/)) {
     const text = toPlainText(block.replace(/^\s{0,3}#{1,6}\s.*$/gm, ''));
-    if (text) return text;
+    if (text) {
+      return text;
+    }
   }
   return '';
 }
@@ -111,9 +115,11 @@ export function splitSections(markdown: string): { preamble: string; sections: S
     const fenceMatch = FENCE.exec(line);
     if (fenceMatch?.[1]) {
       const marker = fenceMatch[1];
-      if (fence === undefined) fence = marker;
-      else if (fence.startsWith(marker.charAt(0)) && marker.length >= fence.length)
+      if (fence === undefined) {
+        fence = marker;
+      } else if (fence.startsWith(marker.charAt(0)) && marker.length >= fence.length) {
         fence = undefined;
+      }
     }
     const heading = fence === undefined && !fenceMatch ? HEADING.exec(line) : null;
     if (heading?.[1]) {

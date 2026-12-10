@@ -28,7 +28,9 @@ export function weeklyActivity(
   const counts = new Array<number>(weeks).fill(0);
   for (const entry of entries) {
     const back = Math.floor((last - dayNumber(entry.data.date)) / 7);
-    if (back >= 0 && back < weeks) counts[weeks - 1 - back] = (counts[weeks - 1 - back] ?? 0) + 1;
+    if (back >= 0 && back < weeks) {
+      counts[weeks - 1 - back] = (counts[weeks - 1 - back] ?? 0) + 1;
+    }
   }
   return counts.map((count, index) => ({
     start: isoFromDayNumber(last - (weeks - 1 - index) * 7 - 6),

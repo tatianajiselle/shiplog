@@ -105,8 +105,12 @@ export function isDiagram(visual: Visual): visual is DiagramVisual {
 }
 
 export function previewImage(visual: Visual): string | undefined {
-  if (isCompare(visual)) return visual.after;
-  if (isDiagram(visual)) return undefined;
+  if (isCompare(visual)) {
+    return visual.after;
+  }
+  if (isDiagram(visual)) {
+    return undefined;
+  }
   return visual.src;
 }
 

@@ -16,7 +16,9 @@ function readFence(lines: string[], start: number): { source: string; end: numbe
   let i = start + 1;
   for (; i < lines.length; i++) {
     const close = /^\s{0,3}(`{3,}|~{3,})\s*$/.exec(lines[i] ?? '');
-    if (close?.[1]?.startsWith(marker.charAt(0)) && close[1].length >= marker.length) break;
+    if (close?.[1]?.startsWith(marker.charAt(0)) && close[1].length >= marker.length) {
+      break;
+    }
     body.push(lines[i] ?? '');
   }
   return { source: body.join('\n').trim(), end: i, lang: (open?.[2] ?? '').toLowerCase() };
@@ -29,7 +31,9 @@ export function parseVisuals(section: string): Visual[] {
   let pendingBefore: Item | undefined;
 
   const flushBefore = () => {
-    if (pendingBefore) visuals.push(single(pendingBefore));
+    if (pendingBefore) {
+      visuals.push(single(pendingBefore));
+    }
     pendingBefore = undefined;
   };
 
@@ -51,14 +55,17 @@ export function parseVisuals(section: string): Visual[] {
     if (FENCE_OPEN.test(lines[i] ?? '')) {
       const fence = readFence(lines, i);
       i = fence.end;
-      if (fence.lang === 'mermaid' && fence.source)
+      if (fence.lang === 'mermaid' && fence.source) {
         place({ kind: 'diagram', source: fence.source });
+      }
       continue;
     }
 
     if (TABLE_ROW.test(lines[i] ?? '')) {
       const table: string[] = [];
-      while (i < lines.length && TABLE_ROW.test(lines[i] ?? '')) table.push(lines[i++] ?? '');
+      while (i < lines.length && TABLE_ROW.test(lines[i] ?? '')) {
+        table.push(lines[i++] ?? '');
+      }
       i--;
       flushBefore();
       pendingLabel = undefined;
@@ -69,8 +76,12 @@ export function parseVisuals(section: string): Visual[] {
     const line = lines[i] ?? '';
     const label = LABEL.exec(toPlainText(removeImages(line)))?.[1]?.toLowerCase() as
       Side | undefined;
-    if (label) pendingLabel = label;
-    for (const image of findImages(line)) place({ kind: 'image', image });
+    if (label) {
+      pendingLabel = label;
+    }
+    for (const image of findImages(line)) {
+      place({ kind: 'image', image });
+    }
   }
   flushBefore();
   return dedupe(visuals);
@@ -103,7 +114,9 @@ function parseTable(rows: string[]): Visual[] {
       }
     }
     for (const cell of rowCells) {
-      for (const image of findImages(cell)) visuals.push(single({ kind: 'image', image }, caption));
+      for (const image of findImages(cell)) {
+        visuals.push(single({ kind: 'image', image }, caption));
+      }
     }
   }
   return visuals;
@@ -118,7 +131,9 @@ function cells(row: string): string[] {
 }
 
 function single(item: Item, caption?: string): Visual {
-  if (item.kind === 'diagram') return { diagram: item.source };
+  if (item.kind === 'diagram') {
+    return { diagram: item.source };
+  }
   return {
     src: item.image.src,
     ...(item.image.alt ? { alt: item.image.alt } : {}),
@@ -130,7 +145,9 @@ function pair(before: Item, after: Item): Visual {
   if (before.kind === 'diagram' && after.kind === 'diagram') {
     return { diagram: { before: before.source, after: after.source } };
   }
-  if (before.kind === 'image' && after.kind === 'image') return compare(before.image, after.image);
+  if (before.kind === 'image' && after.kind === 'image') {
+    return compare(before.image, after.image);
+  }
   return single(after);
 }
 
@@ -153,7 +170,9 @@ function dedupe(visuals: Visual[]): Visual[] {
         : 'diagram' in visual
           ? JSON.stringify(visual.diagram)
           : `${visual.before}|${visual.after}`;
-    if (seen.has(key)) return false;
+    if (seen.has(key)) {
+      return false;
+    }
     seen.add(key);
     return true;
   });

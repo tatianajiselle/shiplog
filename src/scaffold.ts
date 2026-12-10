@@ -43,8 +43,9 @@ export async function init(root: string, force = false): Promise<ScaffoldResult[
     results.push({ file: to, status: present ? 'overwritten' : 'created' });
   }
   const keep = path.join(root, 'changelog', 'media', '.gitkeep');
-  if (await exists(keep)) results.push({ file: 'changelog/media/.gitkeep', status: 'exists' });
-  else {
+  if (await exists(keep)) {
+    results.push({ file: 'changelog/media/.gitkeep', status: 'exists' });
+  } else {
     await mkdir(path.dirname(keep), { recursive: true });
     await writeFile(keep, '');
     results.push({ file: 'changelog/media/.gitkeep', status: 'created' });
@@ -85,7 +86,9 @@ export async function createEntry(options: NewEntryOptions): Promise<string> {
     throw new ShiplogError('Invalid entry', describeIssues(result.error));
   }
   const file = path.join(options.dir, entryFilename(date, options.title));
-  if (await exists(file)) throw new ShiplogError(`${file} already exists`);
+  if (await exists(file)) {
+    throw new ShiplogError(`${file} already exists`);
+  }
   await mkdir(options.dir, { recursive: true });
   await writeFile(
     file,

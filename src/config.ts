@@ -120,7 +120,9 @@ export async function loadConfig(root: string): Promise<LoadedConfig> {
   try {
     text = await readFile(file, 'utf8');
   } catch (error) {
-    if (isNotFound(error)) return { config: parseConfig({}), root, file: undefined };
+    if (isNotFound(error)) {
+      return { config: parseConfig({}), root, file: undefined };
+    }
     throw error;
   }
   let json: unknown;

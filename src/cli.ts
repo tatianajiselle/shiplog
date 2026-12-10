@@ -140,7 +140,9 @@ async function readPullRequest(
   },
   config: Config,
 ): Promise<GhPullRequest> {
-  if (values.file && values.pr) throw new UsageError('use either --pr or --file, not both');
+  if (values.file && values.pr) {
+    throw new UsageError('use either --pr or --file, not both');
+  }
   if (values.file) {
     const text = values.file === '-' ? await readStdin() : await readFile(values.file, 'utf8');
     let json: unknown;
@@ -153,14 +155,17 @@ async function readPullRequest(
     }
     return parsePullRequest(json, values.file);
   }
-  if (values.pr)
+  if (values.pr) {
     return fetchPullRequest(parsePositiveInt(values.pr, '--pr'), values.repo ?? config.repo);
+  }
   throw new UsageError('pass --pr <number> or --file <pr.json>');
 }
 
 async function readStdin(): Promise<string> {
   const chunks: Buffer[] = [];
-  for await (const chunk of process.stdin) chunks.push(chunk as Buffer);
+  for await (const chunk of process.stdin) {
+    chunks.push(chunk as Buffer);
+  }
   return Buffer.concat(chunks).toString('utf8');
 }
 
@@ -174,7 +179,9 @@ function previewMarkdown(pr: GhPullRequest, config: Config): { text: string; war
   }
   const { entry } = conversion;
   const lines = ['### Shiplog preview', ''];
-  for (const warning of entry.warnings) lines.push(`> [!WARNING]\n> ${warning}`, '');
+  for (const warning of entry.warnings) {
+    lines.push(`> [!WARNING]\n> ${warning}`, '');
+  }
   lines.push(
     `**${entry.data.title}** · \`${entry.data.type}\`${entry.data.stage ? ` · \`${entry.data.stage}\`` : ''}`,
     '',
@@ -188,8 +195,9 @@ function previewMarkdown(pr: GhPullRequest, config: Config): { text: string; war
     }
     lines.push('');
   }
-  if (entry.data.visuals.length > 0)
+  if (entry.data.visuals.length > 0) {
     lines.push(`${entry.data.visuals.length} visual(s) attached.`, '');
+  }
   lines.push(
     '<details><summary>Entry file</summary>',
     '',
@@ -213,7 +221,9 @@ async function run(argv: readonly string[]): Promise<number> {
     process.stdout.write(HELP);
     return 0;
   }
-  if (!isCommand(first)) throw new UsageError(`Unknown command "${first}"`, ['run shiplog --help']);
+  if (!isCommand(first)) {
+    throw new UsageError(`Unknown command "${first}"`, ['run shiplog --help']);
+  }
 
   const { values, positionals } = parseArgs({
     args: [...rest],
@@ -249,7 +259,9 @@ async function run(argv: readonly string[]): Promise<number> {
     }
     case 'new': {
       const title = positionals.join(' ').trim();
-      if (!title) throw new UsageError('shiplog new needs a title', [COMMAND_HELP.new ?? '']);
+      if (!title) {
+        throw new UsageError('shiplog new needs a title', [COMMAND_HELP.new ?? '']);
+      }
       const { entriesDir } = await context(globals);
       const file = await createEntry({
         dir: entriesDir,
@@ -278,8 +290,9 @@ async function run(argv: readonly string[]): Promise<number> {
       process.stdout.write(
         `${green(result.status)} ${path.relative(process.cwd(), result.file)}\n`,
       );
-      for (const warning of result.entry.warnings)
+      for (const warning of result.entry.warnings) {
         process.stderr.write(`${yellow('warning')} ${warning}\n`);
+      }
       if (process.env.GITHUB_OUTPUT) {
         const { appendFile } = await import('node:fs/promises');
         await appendFile(process.env.GITHUB_OUTPUT, `entry=${result.file}\n`);
@@ -331,7 +344,9 @@ async function run(argv: readonly string[]): Promise<number> {
           ? 1
           : 0;
       }
-      if (format !== 'markdown') throw new UsageError('--format must be markdown or json');
+      if (format !== 'markdown') {
+        throw new UsageError('--format must be markdown or json');
+      }
       const { text, warnings } = previewMarkdown(pr, config);
       process.stdout.write(text);
       return bool('strict') && warnings > 0 ? 1 : 0;

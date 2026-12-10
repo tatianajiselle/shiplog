@@ -41,7 +41,9 @@ function render(entries: Entry[], options: { base?: string; url?: string } = {})
   });
   const get = (path: string) => {
     const file = files.find((candidate) => candidate.path === path);
-    if (!file) throw new Error(`missing ${path}`);
+    if (!file) {
+      throw new Error(`missing ${path}`);
+    }
     return file.content;
   };
   return { files, get };

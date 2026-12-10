@@ -56,7 +56,9 @@ export async function readBundledAssets(): Promise<SiteAssets> {
 
 async function prepareOutDir(out: string, protectedDirs: readonly string[]): Promise<void> {
   const forbidden = new Set([path.parse(out).root, os.homedir(), process.cwd()]);
-  if (forbidden.has(out)) throw new ShiplogError(`Refusing to build into ${out}`);
+  if (forbidden.has(out)) {
+    throw new ShiplogError(`Refusing to build into ${out}`);
+  }
   for (const dir of protectedDirs) {
     if (dir === out || dir.startsWith(out + path.sep)) {
       throw new ShiplogError(`Refusing to build into ${out}: it contains ${dir}`);
@@ -65,10 +67,14 @@ async function prepareOutDir(out: string, protectedDirs: readonly string[]): Pro
 
   let names: string[] = [];
   try {
-    if (!(await stat(out)).isDirectory()) throw new ShiplogError(`${out} is not a directory`);
+    if (!(await stat(out)).isDirectory()) {
+      throw new ShiplogError(`${out} is not a directory`);
+    }
     names = await readdir(out);
   } catch (error) {
-    if (!isNotFound(error)) throw error;
+    if (!isNotFound(error)) {
+      throw error;
+    }
   }
   if (names.length > 0 && !names.includes(BUILD_MARKER)) {
     throw new ShiplogError(`Refusing to overwrite ${out}`, [
@@ -178,15 +184,21 @@ export async function listMedia(entriesDir: string): Promise<string[]> {
     try {
       names = await readdir(dir, { withFileTypes: true });
     } catch (error) {
-      if (isNotFound(error)) return;
+      if (isNotFound(error)) {
+        return;
+      }
       throw error;
     }
     for (const entry of names) {
-      if (entry.name.startsWith('.')) continue;
+      if (entry.name.startsWith('.')) {
+        continue;
+      }
       const full = path.join(dir, entry.name);
-      if (entry.isDirectory()) await walk(full);
-      else if (entry.isFile())
+      if (entry.isDirectory()) {
+        await walk(full);
+      } else if (entry.isFile()) {
         found.push(path.relative(entriesDir, full).split(path.sep).join('/'));
+      }
     }
   };
   await walk(root);
@@ -200,6 +212,8 @@ async function copyMedia(from: string, to: string): Promise<void> {
       filter: (source) => !path.basename(source).startsWith('.'),
     });
   } catch (error) {
-    if (!isNotFound(error)) throw error;
+    if (!isNotFound(error)) {
+      throw error;
+    }
   }
 }

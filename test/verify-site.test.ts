@@ -130,7 +130,9 @@ describe('verifySite', () => {
     const invalid = doctor(render('/'), 'changelog.json', (content) => {
       const data = JSON.parse(content) as { version: number; entries: { type: string }[] };
       data.version = 2;
-      if (data.entries[0]) data.entries[0].type = 'chore';
+      if (data.entries[0]) {
+        data.entries[0].type = 'chore';
+      }
       return JSON.stringify(data);
     });
     const problems = verify(invalid);

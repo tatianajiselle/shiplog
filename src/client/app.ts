@@ -8,7 +8,9 @@ type Theme = 'light' | 'dark';
 
 function effectiveTheme(): Theme {
   const chosen = root.getAttribute('data-theme');
-  if (chosen === 'light' || chosen === 'dark') return chosen;
+  if (chosen === 'light' || chosen === 'dark') {
+    return chosen;
+  }
   return darkQuery.matches ? 'dark' : 'light';
 }
 
@@ -23,7 +25,9 @@ function persistTheme(theme: Theme): boolean {
 
 function initTheme(): void {
   const button = document.querySelector<HTMLButtonElement>('.theme-toggle');
-  if (!button) return;
+  if (!button) {
+    return;
+  }
   const sync = (): void => {
     const next: Theme = effectiveTheme() === 'dark' ? 'light' : 'dark';
     button.setAttribute('aria-label', `Switch to ${next} theme`);
@@ -42,7 +46,9 @@ function initTheme(): void {
 function initCompare(): void {
   for (const range of document.querySelectorAll<HTMLInputElement>('.compare-range')) {
     const figure = range.closest<HTMLElement>('.visual-compare');
-    if (!figure) continue;
+    if (!figure) {
+      continue;
+    }
     const update = (): void => {
       figure.style.setProperty('--pos', `${range.value}%`);
       range.setAttribute('aria-valuetext', `${range.value}% before`);
@@ -65,12 +71,18 @@ interface Dated {
 }
 
 function readSeen(value: string | null): Seen | undefined {
-  if (!value) return undefined;
+  if (!value) {
+    return undefined;
+  }
   try {
     const parsed: unknown = JSON.parse(value);
-    if (typeof parsed !== 'object' || parsed === null) return undefined;
+    if (typeof parsed !== 'object' || parsed === null) {
+      return undefined;
+    }
     const { date, ids } = parsed as { date?: unknown; ids?: unknown };
-    if (typeof date !== 'string' || !Array.isArray(ids)) return undefined;
+    if (typeof date !== 'string' || !Array.isArray(ids)) {
+      return undefined;
+    }
     return { date, ids: ids.filter((id): id is string => typeof id === 'string') };
   } catch {
     return undefined;
@@ -97,7 +109,9 @@ function newSinceLastVisit(items: readonly Dated[]): Set<string> {
   } catch {
     return new Set();
   }
-  if (!baseline) return new Set();
+  if (!baseline) {
+    return new Set();
+  }
   const { date, ids } = baseline;
   return new Set(
     items
@@ -108,20 +122,26 @@ function newSinceLastVisit(items: readonly Dated[]): Set<string> {
 
 function initFilterPanel(): void {
   const panel = document.querySelector<HTMLDetailsElement>('[data-filter-panel]');
-  if (!panel) return;
+  if (!panel) {
+    return;
+  }
   const narrow = window.matchMedia('(max-width: 960px)');
   const sync = (): void => {
     panel.open = !narrow.matches;
   };
   panel.querySelector('summary')?.addEventListener('click', (event) => {
-    if (!narrow.matches) event.preventDefault();
+    if (!narrow.matches) {
+      event.preventDefault();
+    }
   });
   narrow.addEventListener('change', sync);
   sync();
 
   for (const button of panel.querySelectorAll<HTMLButtonElement>('[data-facet-more]')) {
     const group = button.closest<HTMLElement>('[data-facet]');
-    if (!group) continue;
+    if (!group) {
+      continue;
+    }
     const label = button.textContent.trim();
     const toggle = (expanded: boolean): void => {
       group.toggleAttribute('data-expanded', expanded);
@@ -131,19 +151,25 @@ function initFilterPanel(): void {
     button.addEventListener('click', () => {
       toggle(!group.hasAttribute('data-expanded'));
     });
-    if (group.querySelector('.facet-extra [aria-pressed="true"]')) toggle(true);
+    if (group.querySelector('.facet-extra [aria-pressed="true"]')) {
+      toggle(true);
+    }
   }
 }
 
 function initCopyMarkdown(): void {
   for (const button of document.querySelectorAll<HTMLButtonElement>('[data-copy-markdown]')) {
     const source = button.dataset.copyMarkdown;
-    if (!source || typeof navigator.clipboard === 'undefined') continue;
+    if (!source || typeof navigator.clipboard === 'undefined') {
+      continue;
+    }
     const label = button.textContent.trim();
     let text: Promise<string> | undefined;
     const load = (): Promise<string> => {
       text ??= fetch(source).then((response) => {
-        if (!response.ok) throw new Error(String(response.status));
+        if (!response.ok) {
+          throw new Error(String(response.status));
+        }
         return response.text();
       });
       return text;
@@ -212,7 +238,9 @@ function daysAgo(days: number): string {
 }
 
 function parseAreas(value: string | undefined): string[] {
-  if (!value) return [];
+  if (!value) {
+    return [];
+  }
   try {
     const parsed: unknown = JSON.parse(value);
     return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string') : [];
@@ -231,13 +259,17 @@ function readList(params: URLSearchParams, key: string): Set<string> {
 }
 
 function isTyping(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
+  if (!(target instanceof HTMLElement)) {
+    return false;
+  }
   return target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
 }
 
 function initFeed(): void {
   const feed = document.querySelector<HTMLElement>('[data-feed]');
-  if (!feed) return;
+  if (!feed) {
+    return;
+  }
 
   const entries = Array.from(feed.querySelectorAll<HTMLElement>('.entry'));
   const dated = entries.map((el) => ({
@@ -255,7 +287,9 @@ function initFeed(): void {
     fresh: fresh.has(el.id),
   }));
   for (const item of items) {
-    if (!item.fresh) continue;
+    if (!item.fresh) {
+      continue;
+    }
     const badge = document.createElement('span');
     badge.className = 'badge badge-new';
     badge.textContent = 'New';
@@ -317,7 +351,9 @@ function initFeed(): void {
     state.limit = Math.ceil((hashTarget + 1) / pageSize) * pageSize;
   }
 
-  if (search) search.value = state.query;
+  if (search) {
+    search.value = state.query;
+  }
 
   const syncDates = (): void => {
     if (fromInput) {
@@ -351,15 +387,21 @@ function initFeed(): void {
     matched = items.filter((item) => matches(item, tokens));
     const visible = new Set(matched.slice(0, state.limit));
 
-    for (const item of items) item.el.hidden = !visible.has(item);
-    for (const day of days) day.hidden = day.querySelector('.entry:not([hidden])') === null;
+    for (const item of items) {
+      item.el.hidden = !visible.has(item);
+    }
+    for (const day of days) {
+      day.hidden = day.querySelector('.entry:not([hidden])') === null;
+    }
 
     const remaining = matched.length - visible.size;
     if (more) {
       more.hidden = remaining <= 0;
       more.textContent = `Show more (${String(remaining)})`;
     }
-    if (empty) empty.hidden = matched.length > 0;
+    if (empty) {
+      empty.hidden = matched.length > 0;
+    }
     if (count) {
       const noun = items.length === 1 ? 'change' : 'changes';
       count.textContent = hasFilters()
@@ -379,7 +421,9 @@ function initFeed(): void {
       active.textContent = String(selected);
     }
     for (const button of clears) {
-      if (button.closest('[data-filter-panel]')) button.hidden = !hasFilters();
+      if (button.closest('[data-filter-panel]')) {
+        button.hidden = !hasFilters();
+      }
     }
     onlyNew?.setAttribute('aria-pressed', String(state.onlyNew));
     syncDates();
@@ -389,8 +433,11 @@ function initFeed(): void {
     const url = new URL(window.location.href);
     const setParam = (key: string, values: Iterable<string>): void => {
       const list = [...values];
-      if (list.length > 0) url.searchParams.set(key, list.join(','));
-      else url.searchParams.delete(key);
+      if (list.length > 0) {
+        url.searchParams.set(key, list.join(','));
+      } else {
+        url.searchParams.delete(key);
+      }
     };
     setParam('type', state.types);
     setParam('area', state.areas);
@@ -412,8 +459,11 @@ function initFeed(): void {
     chip.addEventListener('click', () => {
       const value = chip.dataset.value ?? '';
       const set = setFor(chip.dataset.filter);
-      if (set.has(value)) set.delete(value);
-      else set.add(value);
+      if (set.has(value)) {
+        set.delete(value);
+      } else {
+        set.add(value);
+      }
       update();
     });
   }
@@ -456,8 +506,12 @@ function initFeed(): void {
   });
 
   document.addEventListener('keydown', (event) => {
-    if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) return;
-    if (isTyping(event.target) || !search) return;
+    if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) {
+      return;
+    }
+    if (isTyping(event.target) || !search) {
+      return;
+    }
     event.preventDefault();
     search.focus();
   });
@@ -479,10 +533,14 @@ function initFeed(): void {
     state.from = '';
     state.to = '';
     state.onlyNew = false;
-    if (search) search.value = '';
+    if (search) {
+      search.value = '';
+    }
     update();
   };
-  for (const button of clears) button.addEventListener('click', clearAll);
+  for (const button of clears) {
+    button.addEventListener('click', clearAll);
+  }
 
   onlyNew?.addEventListener('click', () => {
     state.onlyNew = !state.onlyNew;
@@ -545,7 +603,9 @@ function diagramTheme(): Record<string, unknown> {
 function fitDiagramPair(pair: HTMLElement): void {
   const sides = [...pair.querySelectorAll<HTMLElement>('pre.diagram')];
   const widths = sides.map((node) => node.querySelector('svg')?.viewBox.baseVal.width ?? 0);
-  if (widths.some((width) => width === 0)) return;
+  if (widths.some((width) => width === 0)) {
+    return;
+  }
   const chrome = sides.reduce(
     (sum, node) => {
       const style = getComputedStyle(node);
@@ -563,14 +623,20 @@ async function initDiagrams(): Promise<void> {
     .querySelector<HTMLMetaElement>('meta[name="shiplog-diagrams"]')
     ?.content.trim();
   const fallback = (list: readonly HTMLElement[]): void => {
-    for (const node of list) node.classList.add('diagram-fallback');
+    for (const node of list) {
+      node.classList.add('diagram-fallback');
+    }
   };
-  if (nodes.length === 0) return;
+  if (nodes.length === 0) {
+    return;
+  }
   if (!script) {
     fallback(nodes);
     return;
   }
-  for (const node of nodes) node.dataset.source = node.textContent;
+  for (const node of nodes) {
+    node.dataset.source = node.textContent;
+  }
 
   let renderer: DiagramRenderer;
   try {
@@ -584,7 +650,9 @@ async function initDiagrams(): Promise<void> {
   const drawn = new Set<HTMLElement>();
   let queued = Promise.resolve();
   const draw = (batch: HTMLElement[]): void => {
-    if (batch.length === 0) return;
+    if (batch.length === 0) {
+      return;
+    }
     queued = queued.then(async () => {
       renderer.initialize(diagramTheme());
       for (const node of batch) {
@@ -596,18 +664,26 @@ async function initDiagrams(): Promise<void> {
         const rendered = node.querySelector('svg') !== null;
         node.classList.toggle('diagram-rendered', rendered);
         node.classList.toggle('diagram-fallback', !rendered);
-        if (!rendered) node.textContent = node.dataset.source ?? '';
+        if (!rendered) {
+          node.textContent = node.dataset.source ?? '';
+        }
       }
       for (const pair of new Set(batch.map((node) => node.closest<HTMLElement>('.diagram-pair')))) {
-        if (pair) fitDiagramPair(pair);
+        if (pair) {
+          fitDiagramPair(pair);
+        }
       }
     });
   };
 
   const pairs = new ResizeObserver((records) => {
-    for (const record of records) fitDiagramPair(record.target as HTMLElement);
+    for (const record of records) {
+      fitDiagramPair(record.target as HTMLElement);
+    }
   });
-  for (const pair of document.querySelectorAll<HTMLElement>('.diagram-pair')) pairs.observe(pair);
+  for (const pair of document.querySelectorAll<HTMLElement>('.diagram-pair')) {
+    pairs.observe(pair);
+  }
 
   const observer = new IntersectionObserver(
     (records) => {
@@ -622,14 +698,18 @@ async function initDiagrams(): Promise<void> {
     },
     { rootMargin: '600px 0px' },
   );
-  for (const node of nodes) observer.observe(node);
+  for (const node of nodes) {
+    observer.observe(node);
+  }
 
   const redraw = (): void => {
     draw([...drawn]);
   };
   new MutationObserver(redraw).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
   darkQuery.addEventListener('change', () => {
-    if (!root.hasAttribute('data-theme')) redraw();
+    if (!root.hasAttribute('data-theme')) {
+      redraw();
+    }
   });
 }
 

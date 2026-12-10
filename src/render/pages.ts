@@ -237,7 +237,9 @@ interface Facet {
 
 function typeFacets(entries: readonly Entry[]): Facet[] {
   const counts = new Map<ChangeType, number>();
-  for (const entry of entries) counts.set(entry.data.type, (counts.get(entry.data.type) ?? 0) + 1);
+  for (const entry of entries) {
+    counts.set(entry.data.type, (counts.get(entry.data.type) ?? 0) + 1);
+  }
   return CHANGE_TYPES.map((type) => ({
     value: type,
     label: CHANGE_TYPE_LABELS[type],
@@ -268,7 +270,9 @@ function areaFacets(ctx: RenderContext, entries: readonly Entry[]): Facet[] {
 }
 
 function audienceFacets(ctx: RenderContext, entries: readonly Entry[]): Facet[] {
-  if (!ctx.views.audiences) return [];
+  if (!ctx.views.audiences) {
+    return [];
+  }
   const counts = new Map<string, number>();
   for (const entry of entries) {
     for (const audience of entryAudiences(entry, ctx.config)) {
@@ -289,7 +293,9 @@ const DATE_PRESETS = [7, 30, 90] as const;
 function dateGroup(entries: readonly Entry[]): SafeHtml {
   const newest = entries[0]?.data.date;
   const oldest = entries.at(-1)?.data.date;
-  if (!newest || !oldest || newest === oldest) return raw('');
+  if (!newest || !oldest || newest === oldest) {
+    return raw('');
+  }
   return html`<div
     class="facet date-range"
     role="group"
@@ -329,7 +335,9 @@ function facetGroup(
   facets: readonly Facet[],
   total: number,
 ): SafeHtml {
-  if (facets.length === 0 || facets.every((facet) => facet.count >= total)) return raw('');
+  if (facets.length === 0 || facets.every((facet) => facet.count >= total)) {
+    return raw('');
+  }
   const id = `facet-${name}`;
   const hidden = facets.length - FACET_VISIBLE;
   return html`<div class="facet" role="group" aria-labelledby="${id}" data-facet>
@@ -461,8 +469,12 @@ const VIEW_LABELS: Record<View, string> = {
 
 function availableViews(ctx: RenderContext): View[] {
   const views: View[] = ['timeline'];
-  if (ctx.views.areas) views.push('area');
-  if (ctx.views.audiences) views.push('audience');
+  if (ctx.views.areas) {
+    views.push('area');
+  }
+  if (ctx.views.audiences) {
+    views.push('audience');
+  }
   return views;
 }
 
@@ -473,7 +485,9 @@ function fitWord(text: string, extra = 0): string {
 
 function sticker(entries: readonly Entry[], scope?: string): SafeHtml {
   const oldest = entries.at(-1);
-  if (!oldest) return raw('');
+  if (!oldest) {
+    return raw('');
+  }
   const since = new Date(`${oldest.data.date}T00:00:00Z`).toLocaleDateString('en-US', {
     month: 'short',
     year: 'numeric',
@@ -487,7 +501,9 @@ function sticker(entries: readonly Entry[], scope?: string): SafeHtml {
 
 function viewNav(ctx: RenderContext, current: View): SafeHtml {
   const views = availableViews(ctx);
-  if (views.length < 2) return raw('');
+  if (views.length < 2) {
+    return raw('');
+  }
   return html`<nav class="view-nav" aria-label="View changes by">
     ${views.map(
       (view) =>
@@ -503,7 +519,9 @@ function viewNav(ctx: RenderContext, current: View): SafeHtml {
 
 function heroStats(entries: readonly Entry[]): SafeHtml {
   const latest = entries[0];
-  if (!latest) return raw('');
+  if (!latest) {
+    return raw('');
+  }
   return html`<p class="hero-stats">
     <span>${plural(entries.length, 'change')}</span>
     <span>${plural(groupByDay(entries).length, 'ship day')}</span>
@@ -652,7 +670,9 @@ function groupColor(ctx: RenderContext, group: Group): string | undefined {
 }
 
 function groupActivity(ctx: RenderContext, group: Group, size: 'small' | 'large'): SafeHtml {
-  if (!ctx.latest) return raw('');
+  if (!ctx.latest) {
+    return raw('');
+  }
   const color = groupColor(ctx, group);
   return html`<div
     class="group-activity"
@@ -769,7 +789,9 @@ function pagerLink(
   entry: Entry | undefined,
   direction: 'newer' | 'older',
 ): SafeHtml {
-  if (!entry) return html`<span class="pager-spacer"></span>`;
+  if (!entry) {
+    return html`<span class="pager-spacer"></span>`;
+  }
   return html`<a
     class="pager-link pager-${direction}"
     href="${href(ctx, entryPath(entry))}"

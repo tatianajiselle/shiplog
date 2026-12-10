@@ -30,10 +30,18 @@ export function isSafeHtml(value: unknown): value is SafeHtml {
 }
 
 function serialize(value: HtmlValue): string {
-  if (value === null || value === undefined || value === false || value === true) return '';
-  if (typeof value === 'number') return String(value);
-  if (typeof value === 'string') return escapeHtml(value);
-  if (isSafeHtml(value)) return value.value;
+  if (value === null || value === undefined || value === false || value === true) {
+    return '';
+  }
+  if (typeof value === 'number') {
+    return String(value);
+  }
+  if (typeof value === 'string') {
+    return escapeHtml(value);
+  }
+  if (isSafeHtml(value)) {
+    return value.value;
+  }
   return value.map(serialize).join('');
 }
 
@@ -53,7 +61,9 @@ export function join(parts: readonly HtmlValue[], separator: HtmlValue = ''): Sa
 export function attrs(map: Record<string, string | number | boolean | null | undefined>): SafeHtml {
   const out: string[] = [];
   for (const [name, value] of Object.entries(map)) {
-    if (value === null || value === undefined || value === false) continue;
+    if (value === null || value === undefined || value === false) {
+      continue;
+    }
     out.push(value === true ? name : `${name}="${escapeHtml(String(value))}"`);
   }
   return raw(out.length > 0 ? ` ${out.join(' ')}` : '');

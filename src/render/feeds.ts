@@ -21,7 +21,9 @@ function contentHtml(url: string, entry: Entry): string {
   const visuals = entry.data.visuals
     .map((visual) => {
       const image = previewImage(visual);
-      if (image === undefined) return '';
+      if (image === undefined) {
+        return '';
+      }
       const alt = escapeHtml(visual.alt ?? visual.caption ?? '');
       return `<p><img src="${escapeHtml(resolveAsset(image, base))}" alt="${alt}"></p>`;
     })

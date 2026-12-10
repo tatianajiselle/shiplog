@@ -37,7 +37,9 @@ describe('ingestPullRequest', () => {
   it('finds entries by frontmatter when the filename was changed by hand', async () => {
     const dir = await tempDir();
     const result = await ingestPullRequest(pr(), config(), dir);
-    if (result.status === 'skipped') throw new Error('unexpected skip');
+    if (result.status === 'skipped') {
+      throw new Error('unexpected skip');
+    }
     const renamed = path.join(dir, 'renamed.md');
     await writeFile(renamed, await readFile(result.file, 'utf8'));
     await writeFile(result.file, 'broken');

@@ -64,7 +64,9 @@ export async function listMergedPullRequests(
     ...repoArgs(options.repo),
   ]);
   const parsed = JSON.parse(stdout) as unknown;
-  if (!Array.isArray(parsed)) throw new ShiplogError('gh pr list returned unexpected JSON');
+  if (!Array.isArray(parsed)) {
+    throw new ShiplogError('gh pr list returned unexpected JSON');
+  }
   return parsed
     .map((item: unknown) =>
       typeof item === 'object' && item !== null && 'number' in item ? Number(item.number) : NaN,

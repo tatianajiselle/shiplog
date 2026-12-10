@@ -11,7 +11,9 @@ function createRenderer(base: string) {
     const token = tokens[idx];
     if (token) {
       const src = token.attrGet('src');
-      if (src !== null) token.attrSet('src', resolveAsset(String(src), base));
+      if (src !== null) {
+        token.attrSet('src', resolveAsset(String(src), base));
+      }
       token.attrSet('loading', 'lazy');
       token.attrSet('decoding', 'async');
     }
@@ -28,8 +30,9 @@ function createRenderer(base: string) {
     const attr = token?.attrGet('href');
     const href = attr === null || attr === undefined ? '' : String(attr);
     if (token && href) {
-      if (/^https?:\/\//i.test(href)) token.attrSet('rel', 'noopener noreferrer');
-      else if (!href.startsWith('#') && !/^mailto:/i.test(href)) {
+      if (/^https?:\/\//i.test(href)) {
+        token.attrSet('rel', 'noopener noreferrer');
+      } else if (!href.startsWith('#') && !/^mailto:/i.test(href)) {
         token.attrSet('href', resolveAsset(href, base));
       }
     }

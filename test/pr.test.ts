@@ -16,8 +16,9 @@ import { config, pr } from './helpers.js';
 const template = await readFile(new URL('./fixtures/pr-template.md', import.meta.url), 'utf8');
 
 function entryOf(conversion: Conversion) {
-  if (conversion.kind !== 'entry')
+  if (conversion.kind !== 'entry') {
     throw new Error(`expected entry, got skip: ${conversion.reason}`);
+  }
   return conversion.entry;
 }
 
@@ -278,7 +279,9 @@ describe('pull requests without the template', () => {
       pr({ title: 'Explorer: a welcome card', body }),
       config(),
     );
-    if (conversion.kind !== 'entry') throw new Error('expected entry');
+    if (conversion.kind !== 'entry') {
+      throw new Error('expected entry');
+    }
     const { entry } = conversion;
     expect(entry.body).toBe(
       '## What changed\n\n### Welcome card\n\n- Shown on a first visit.\n\n### Degree filter\n\nA switch beside the list.',

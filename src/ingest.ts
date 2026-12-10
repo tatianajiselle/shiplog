@@ -23,21 +23,31 @@ export interface IngestOptions extends ConvertOptions {
 export async function findEntryForPr(dir: string, number: number): Promise<string | undefined> {
   const marker = new RegExp(`-pr-${number}-`);
   for (const file of await listEntryFiles(dir)) {
-    if (marker.test(path.basename(file))) return file;
+    if (marker.test(path.basename(file))) {
+      return file;
+    }
     try {
       const { data } = parseFrontmatter(await readFile(file, 'utf8'), file);
-      if (prNumberOf(data) === number) return file;
+      if (prNumberOf(data) === number) {
+        return file;
+      }
     } catch (error) {
-      if (!(error instanceof ShiplogError)) throw error;
+      if (!(error instanceof ShiplogError)) {
+        throw error;
+      }
     }
   }
   return undefined;
 }
 
 function prNumberOf(data: unknown): number | undefined {
-  if (typeof data !== 'object' || data === null || !('pr' in data)) return undefined;
+  if (typeof data !== 'object' || data === null || !('pr' in data)) {
+    return undefined;
+  }
   const pr = data.pr;
-  if (typeof pr !== 'object' || pr === null || !('number' in pr)) return undefined;
+  if (typeof pr !== 'object' || pr === null || !('number' in pr)) {
+    return undefined;
+  }
   return typeof pr.number === 'number' ? pr.number : undefined;
 }
 
@@ -57,7 +67,9 @@ export async function ingestPullRequest(
   }
 
   const conversion = pullRequestToEntry(pr, config, options);
-  if (conversion.kind === 'skip') return { status: 'skipped', reason: conversion.reason };
+  if (conversion.kind === 'skip') {
+    return { status: 'skipped', reason: conversion.reason };
+  }
 
   const file = existing ?? path.join(dir, conversion.entry.filename);
   await mkdir(dir, { recursive: true });

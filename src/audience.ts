@@ -13,7 +13,9 @@ export function entryAudiences(entry: Entry, config: Config): Audience[] {
   if (entry.data.audience === undefined) {
     const byArea = new Map(config.areas.map((area) => [area.name, area.audience]));
     for (const area of entry.data.footprint) {
-      for (const audience of byArea.get(area.area) ?? []) found.add(audience);
+      for (const audience of byArea.get(area.area) ?? []) {
+        found.add(audience);
+      }
     }
   }
   return AUDIENCES.filter((audience) => found.has(audience));

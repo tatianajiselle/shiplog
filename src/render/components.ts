@@ -58,7 +58,9 @@ export function typeBadge(type: ChangeType): SafeHtml {
 }
 
 export function stageBadge(stage: Stage | undefined): SafeHtml {
-  if (!stage) return raw('');
+  if (!stage) {
+    return raw('');
+  }
   return html`<span class="badge badge-stage" data-stage="${stage}">${STAGE_LABELS[stage]}</span>`;
 }
 
@@ -138,7 +140,9 @@ export function footprintCompact(
   ctx: RenderContext,
   footprint: readonly FootprintArea[],
 ): SafeHtml {
-  if (footprint.length === 0) return raw('');
+  if (footprint.length === 0) {
+    return raw('');
+  }
   const areas = sortedFootprint(footprint);
   const totals = footprintTotals(areas);
   const shown = areas.slice(0, 3);
@@ -166,7 +170,9 @@ export function footprintCompact(
 }
 
 export function footprintDetail(ctx: RenderContext, footprint: readonly FootprintArea[]): SafeHtml {
-  if (footprint.length === 0) return raw('');
+  if (footprint.length === 0) {
+    return raw('');
+  }
   const areas = sortedFootprint(footprint);
   const totals = footprintTotals(areas);
   const total = totals.additions + totals.deletions;
@@ -298,14 +304,18 @@ export function visualBlock(
   options: { eager?: boolean; linked?: boolean } = {},
 ): SafeHtml {
   const eager = options.eager ?? false;
-  if (isDiagram(visual)) return diagramVisual(visual);
+  if (isDiagram(visual)) {
+    return diagramVisual(visual);
+  }
   return isCompare(visual)
     ? compareVisual(ctx, visual, eager)
     : imageVisual(ctx, visual, eager, options.linked ?? false);
 }
 
 export function tagList(entry: Entry): SafeHtml {
-  if (entry.data.tags.length === 0) return raw('');
+  if (entry.data.tags.length === 0) {
+    return raw('');
+  }
   return html`<ul class="tags" aria-label="Tags">
     ${entry.data.tags.map((tag) => html`<li class="tag">${tag}</li>`)}
   </ul>`;

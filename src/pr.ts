@@ -89,7 +89,9 @@ function classify(section: Section): SectionKind | undefined {
     SectionKind,
     readonly string[],
   ][]) {
-    if (aliases.includes(section.key)) return kind;
+    if (aliases.includes(section.key)) {
+      return kind;
+    }
   }
   return undefined;
 }
@@ -151,47 +153,68 @@ export function parseDirectives(section: string): Directives {
   for (const line of section.split(/\r?\n/)) {
     const box = CHECKBOX.exec(line);
     if (box) {
-      if (box[1] === ' ') continue;
+      if (box[1] === ' ') {
+        continue;
+      }
       const label = toPlainText(box[2] ?? '').toLowerCase();
       const boxType = TYPE_BY_LABEL.get(label);
       const boxStage = STAGE_BY_LABEL.get(label);
       if (boxType) {
         if (type && type !== boxType) {
           warnings.push(`Several change types are ticked; using "${type}".`);
-        } else type = boxType;
-      } else if (boxStage) stage = boxStage;
-      else if (label === 'skip' || label.startsWith('skip changelog')) skip = true;
+        } else {
+          type = boxType;
+        }
+      } else if (boxStage) {
+        stage = boxStage;
+      } else if (label === 'skip' || label.startsWith('skip changelog')) {
+        skip = true;
+      }
       continue;
     }
 
     const pair = KEY_VALUE.exec(line);
-    if (!pair) continue;
+    if (!pair) {
+      continue;
+    }
     const key = (pair[1] ?? '').toLowerCase();
     const value = (pair[2] ?? '').trim();
-    if (!value) continue;
+    if (!value) {
+      continue;
+    }
 
     switch (key) {
       case 'type': {
         const found = TYPE_BY_LABEL.get(value.toLowerCase());
-        if (found) type = found;
-        else
+        if (found) {
+          type = found;
+        } else {
           warnings.push(`Unknown change type "${value}". Use one of: ${CHANGE_TYPES.join(', ')}.`);
+        }
         break;
       }
       case 'stage': {
         const found = STAGE_BY_LABEL.get(value.toLowerCase());
-        if (found) stage = found;
-        else warnings.push(`Unknown stage "${value}". Use one of: ${STAGES.join(', ')}.`);
+        if (found) {
+          stage = found;
+        } else {
+          warnings.push(`Unknown stage "${value}". Use one of: ${STAGES.join(', ')}.`);
+        }
         break;
       }
       case 'audience': {
         const found: Audience[] = [];
         for (const part of value.split(/\s*,\s*/).filter(Boolean)) {
           const match = AUDIENCE_BY_LABEL.get(part.toLowerCase());
-          if (match) found.push(match);
-          else warnings.push(`Unknown audience "${part}". Use any of: ${AUDIENCES.join(', ')}.`);
+          if (match) {
+            found.push(match);
+          } else {
+            warnings.push(`Unknown audience "${part}". Use any of: ${AUDIENCES.join(', ')}.`);
+          }
         }
-        if (found.length > 0) audience = [...new Set(found)];
+        if (found.length > 0) {
+          audience = [...new Set(found)];
+        }
         break;
       }
       case 'tags':
@@ -273,7 +296,9 @@ export function parseTitle(raw: string): ParsedTitle {
   const match = CONVENTIONAL.exec(raw);
   const prefix = match?.[1]?.toLowerCase();
   const known = prefix ? PREFIX_TRAITS[prefix] : undefined;
-  if (!match || !known) return { title: tidyTitle(raw), breaking: false };
+  if (!match || !known) {
+    return { title: tidyTitle(raw), breaking: false };
+  }
   const scope = match[2] ? slugify(match[2]) : undefined;
   return {
     title: tidyTitle(match[4] ?? raw),
@@ -398,7 +423,9 @@ export function computeFootprint(
       b.files - a.files ||
       a.area.localeCompare(b.area),
   );
-  if (sorted.length <= MAX_AREAS) return sorted;
+  if (sorted.length <= MAX_AREAS) {
+    return sorted;
+  }
 
   const kept = sorted.filter((area) => area.area !== OTHER_AREA).slice(0, MAX_AREAS - 1);
   const keptNames = new Set(kept.map((area) => area.area));
@@ -453,7 +480,9 @@ export function pullRequestToEntry(
   const labels = pr.labels.map((label) => label.name);
   const skipLabels = new Set(config.ingest.skipLabels.map((label) => label.toLowerCase()));
   const skipLabel = labels.find((label) => skipLabels.has(label.toLowerCase()));
-  if (skipLabel) return { kind: 'skip', reason: `labelled "${skipLabel}"` };
+  if (skipLabel) {
+    return { kind: 'skip', reason: `labelled "${skipLabel}"` };
+  }
   if (config.ingest.skipBots && pr.author?.is_bot) {
     return { kind: 'skip', reason: `authored by bot ${pr.author.login}` };
   }
@@ -467,12 +496,16 @@ export function pullRequestToEntry(
   const byKind = new Map<SectionKind, Section[]>();
   for (const section of sections) {
     const kind = classify(section);
-    if (kind) byKind.set(kind, [...(byKind.get(kind) ?? []), section]);
+    if (kind) {
+      byKind.set(kind, [...(byKind.get(kind) ?? []), section]);
+    }
   }
   const first = (kind: SectionKind) => byKind.get(kind)?.[0];
 
   const directives = parseDirectives(first('changelog')?.content ?? '');
-  if (directives.skip) return { kind: 'skip', reason: 'the Changelog section says skip' };
+  if (directives.skip) {
+    return { kind: 'skip', reason: 'the Changelog section says skip' };
+  }
 
   const warnings = [...directives.warnings];
   const parsedTitle = parseTitle(pr.title);
@@ -491,7 +524,9 @@ export function pullRequestToEntry(
     parsedTitle.prefixType ??
     (internal ? 'improvement' : undefined) ??
     verb?.type;
-  if (type === verb?.type && verb?.tag) derivedTags.push(verb.tag);
+  if (type === verb?.type && verb?.tag) {
+    derivedTags.push(verb.tag);
+  }
   if (!type) {
     warnings.push(
       `No change type found, so it defaults to "${config.ingest.defaultType}". Tick one in the Changelog section, add a label, or use a conventional title such as "feat: ...".`,
@@ -525,11 +560,16 @@ export function pullRequestToEntry(
   );
 
   const bodyParts: string[] = [];
-  if (intent.trim()) bodyParts.push(`## Intent\n\n${intent.trim()}`);
-  if (changes) bodyParts.push(`## What changed\n\n${changes}`);
+  if (intent.trim()) {
+    bodyParts.push(`## Intent\n\n${intent.trim()}`);
+  }
+  if (changes) {
+    bodyParts.push(`## What changed\n\n${changes}`);
+  }
   for (const section of byKind.get('extra') ?? []) {
-    if (section.content.trim())
+    if (section.content.trim()) {
       bodyParts.push(`## ${section.heading}\n\n${section.content.trim()}`);
+    }
   }
   const body = htmlImagesToMarkdown(bodyParts.join('\n\n'));
 

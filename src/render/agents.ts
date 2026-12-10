@@ -63,7 +63,9 @@ function mapOutsideFences(source: string, map: (line: string) => string): string
     .map((line) => {
       const marker = FENCE.exec(line)?.[1];
       if (open !== undefined) {
-        if (marker?.startsWith(open.charAt(0)) && marker.length >= open.length) open = undefined;
+        if (marker?.startsWith(open.charAt(0)) && marker.length >= open.length) {
+          open = undefined;
+        }
         return line;
       }
       if (marker) {
@@ -81,7 +83,9 @@ const REFERENCE_TARGET = /^(\s{0,3}\[(?:[^\]\\]|\\.)+\]:\s*)(<[^>]*>|\S+)/;
 function rebaseTarget(target: string, base: string): string {
   const bracketed = target.startsWith('<');
   const inner = bracketed ? target.slice(1, -1) : target;
-  if (inner.startsWith('#') || /^mailto:/i.test(inner)) return target;
+  if (inner.startsWith('#') || /^mailto:/i.test(inner)) {
+    return target;
+  }
   const resolved = resolveAsset(inner, base);
   return bracketed ? `<${resolved}>` : resolved;
 }
