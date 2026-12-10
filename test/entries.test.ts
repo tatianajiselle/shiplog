@@ -21,7 +21,7 @@ const valid = (overrides: Record<string, string> = {}) => {
   return `---\n${fields.join('\n')}\n---\n\n## Intent\n\nSpeed.\n`;
 };
 
-function failure(fn: () => unknown): string {
+function failure(fn: () => void): string {
   try {
     fn();
   } catch (error) {
@@ -87,9 +87,9 @@ describe('loadEntries', () => {
     await writeFile(path.join(dir, 'b.md'), valid(pr));
     await writeFile(path.join(dir, 'c.md'), valid({ type: 'nope' }));
     await writeFile(path.join(dir, 'd.md'), 'nothing');
-    const failure = await loadEntries(dir).catch((error: unknown) => error);
-    expect(failure).toBeInstanceOf(ShiplogError);
-    const details = (failure as ShiplogError).details.join('\n');
+    const rejected = await loadEntries(dir).catch((error: unknown) => error);
+    expect(rejected).toBeInstanceOf(ShiplogError);
+    const details = (rejected as ShiplogError).details.join('\n');
     expect(details).toMatch(/c\.md: invalid entry: type/);
     expect(details).toMatch(/d\.md: missing YAML frontmatter/);
     expect(details).toMatch(/PR #3 is already used/);
