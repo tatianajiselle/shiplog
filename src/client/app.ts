@@ -160,7 +160,7 @@ function initFilterPanel(): void {
 function initCopyMarkdown(): void {
   for (const button of document.querySelectorAll<HTMLButtonElement>('[data-copy-markdown]')) {
     const source = button.dataset.copyMarkdown;
-    if (!source || typeof navigator.clipboard === 'undefined') {
+    if (!source || navigator.clipboard === undefined) {
       continue;
     }
     const label = button.textContent.trim();
