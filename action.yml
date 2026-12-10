@@ -65,6 +65,7 @@ runs:
         INPUT_PR: ${{ inputs.pr }}
         INPUT_DEPLOY: ${{ inputs.deploy }}
         INPUT_URL: ${{ inputs.url }}
+        INPUT_BRANCH: ${{ inputs.branch }}
       run: |
         set -euo pipefail
         case "$INPUT_COMMAND" in
@@ -81,6 +82,10 @@ runs:
         fi
         if [[ -n "$INPUT_PR" && ! "$INPUT_PR" =~ ^[0-9]+$ ]]; then
           echo "::error::pr must be a pull request number, got '$INPUT_PR'"
+          exit 1
+        fi
+        if [[ "$INPUT_BRANCH" == -* ]] || ! git check-ref-format --branch "$INPUT_BRANCH" > /dev/null 2>&1; then
+          echo "::error::branch must be a valid branch name, got '$INPUT_BRANCH'"
           exit 1
         fi
         if [[ "$INPUT_COMMAND" == "preview" && -z "$INPUT_PR" ]]; then

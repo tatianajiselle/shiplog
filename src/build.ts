@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { Dirent } from 'node:fs';
-import { cp, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { cp, lstat, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { isNotFound, loadConfig } from './config.js';
@@ -211,7 +211,17 @@ async function copyMedia(from: string, to: string): Promise<void> {
   try {
     await cp(from, to, {
       recursive: true,
-      filter: (source) => !path.basename(source).startsWith('.'),
+      filter: async (source) => {
+        if (path.basename(source).startsWith('.')) {
+          return false;
+        }
+        if ((await lstat(source)).isSymbolicLink()) {
+          throw new ShiplogError(`${source} is a symbolic link`, [
+            'replace it with a regular file; shiplog does not copy links into the site',
+          ]);
+        }
+        return true;
+      },
     });
   } catch (error) {
     if (!isNotFound(error)) {
