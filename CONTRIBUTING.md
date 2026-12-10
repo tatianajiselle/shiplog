@@ -17,7 +17,7 @@ You need Node.js 20 or newer. `npm run dev` builds the CLI and serves the demo c
 npm run check
 ```
 
-This runs Prettier, ESLint, the TypeScript compiler and the Vitest suite, the same as CI. Add or update tests for every behavior change; parsing changes need a fixture-based test in `test/`.
+This runs Prettier, Oxlint with `@cloudflare/oxlint-config`, the TypeScript compiler and the Vitest suite, the same as CI. Oxlint loads a TypeScript config, so linting needs Node.js 22.18 or later; `.nvmrc` pins Node 22 for development. The published CLI still supports Node.js 20. Add or update tests for every behavior change; parsing changes need a fixture-based test in `test/`.
 
 ## Conventions
 
