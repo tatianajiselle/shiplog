@@ -142,19 +142,33 @@ export async function buildSite(options: BuildOptions): Promise<BuildResult> {
     writeFile(path.join(out, 'assets', 'style.css'), assets.css, 'utf8'),
     writeFile(path.join(out, 'assets', 'app.js'), assets.js, 'utf8'),
     writeFile(path.join(out, BUILD_MARKER), `${VERSION}\n`, 'utf8'),
+    cp(new URL('./render/fonts/', import.meta.url), path.join(out, 'assets', 'fonts'), {
+      recursive: true,
+    }),
     copyMedia(path.join(entriesDir, 'media'), path.join(out, 'media')),
   ]);
 
   return {
     out,
     entries,
-    files: files.length + 3,
+    files: files.length + 3 + FONT_FILES.length,
     base,
     feeds: url !== undefined,
   };
 }
 
-export const SITE_ASSETS = ['assets/style.css', 'assets/app.js'] as const;
+export const FONT_FILES = [
+  'display.woff2',
+  'sans.woff2',
+  'mono-400.woff2',
+  'mono-500.woff2',
+] as const;
+
+export const SITE_ASSETS = [
+  'assets/style.css',
+  'assets/app.js',
+  ...FONT_FILES.map((file) => `assets/fonts/${file}`),
+] as const;
 
 export async function listMedia(entriesDir: string): Promise<string[]> {
   const root = path.join(entriesDir, 'media');

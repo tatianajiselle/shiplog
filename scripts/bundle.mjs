@@ -35,4 +35,5 @@ execFileSync(
 );
 
 await cp('src/render/style.css', `${out}/render/style.css`);
+await cp('src/render/fonts', `${out}/render/fonts`, { recursive: true });
 await chmod(`${out}/cli.mjs`, 0o755);

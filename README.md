@@ -2,7 +2,7 @@
 
 **An intent-first changelog, generated from merged pull requests.**
 
-Commit logs say _what_ changed. shiplog records _why_. Every pull request that merges to `main` becomes a changelog entry with the intent behind it, a before/after slider for anything visual, and a footprint of the parts of the system it touched. The result is a fast static site, in light and dark mode, that anyone on the team can scan to see what shipped and why it mattered.
+Commit logs say _what_ changed. shiplog records _why_. Every pull request that merges to `main` becomes a changelog entry with the intent behind it, a before/after slider for anything visual, and a footprint of the parts of the system it touched. The result is a fast static site, in light mode and a violet dark mode, with bundled open-licensed fonts, that anyone on the team can scan to see what shipped and why it mattered.
 
 <p align="center">
   <picture>
@@ -16,7 +16,7 @@ Commit logs say _what_ changed. shiplog records _why_. Every pull request that m
 - **Diagrams for changes you can't screenshot.** Mermaid blocks render as diagrams that follow the theme, and a Before/After pair sits side by side.
 - **System footprint.** Changed files map to named areas of your codebase (or top-level directories), drawn as a proportional bar.
 - **Three ways to read it.** A timeline by date, a Subsystems view with a card per area, and an Audiences view (End users, Developers, Operators). Each card shows twelve weeks of activity and leads to that group's full history.
-- **Filters in a sidebar.** Search and checkbox filters for type, subsystem and audience sit beside the feed and are kept in the URL. On phones they fold into one Filter button.
+- **Filters in a sidebar.** Search, a date range with 7, 30 and 90 day presets, and checkbox filters for type, subsystem and audience sit beside the feed and are kept in the URL. On phones they fold into one Filter button.
 - **New since your last visit.** Returning readers see a count and a New badge on what shipped since they last looked, with a one-click filter. It is stored in the browser only.
 - **Zero lock-in.** Entries are plain Markdown with YAML frontmatter. You can edit, backfill or write them by hand.
 - **Readable by people and agents.** Every site ships `llms.txt`, a Markdown copy of each change, a versioned `changelog.json` with its JSON Schema, and schema.org data in each page. Entry pages have Copy as Markdown for pasting into an agent or a thread.
@@ -244,7 +244,7 @@ An entry in `changelog.json`, with some fields left out:
 | `basePath`           | `"/"`                                | Path prefix, such as `/my-repo/` for project Pages sites                                                                                                                                                       |
 | `repo`               | none                                 | `owner/name`, used for PR lookups and links                                                                                                                                                                    |
 | `entries`            | `"changelog"`                        | Directory of entry files                                                                                                                                                                                       |
-| `accent`             | `"#c96442"`                          | Accent color, `#rrggbb`                                                                                                                                                                                        |
+| `accent`             | `"#7553ff"`                          | Accent color, `#rrggbb`                                                                                                                                                                                        |
 | `pageSize`           | `25`                                 | Entries shown before "Show more"                                                                                                                                                                               |
 | `areas`              | `[]`                                 | `[{ name, match: [globs], color?, audience? }]`. First match wins. `audience` lists who notices changes there (`users`, `developers`, `operators`). With no areas, the footprint groups by top-level directory |
 | `ingest.labels`      | common labels                        | Map of label to change type, such as `{ "bug": "fix" }`                                                                                                                                                        |
@@ -377,4 +377,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/architecture.md](docs/architect
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The bundled fonts, Bricolage Grotesque, Rubik and IBM Plex Mono, are under the SIL Open Font License 1.1. Their licenses ship next to them in `assets/fonts/`.

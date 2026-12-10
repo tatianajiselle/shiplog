@@ -66,7 +66,7 @@ export const configSchema = z.strictObject({
     .regex(/^[\w.-]+\/[\w.-]+$/, 'must look like owner/name')
     .optional(),
   entries: z.string().min(1).default('changelog'),
-  accent: hexColor.default('#c96442'),
+  accent: hexColor.default('#7553ff'),
   pageSize: z.number().int().min(5).max(200).default(25),
   areas: z.array(areaSchema).default([]),
   ingest: ingestSchema.default(ingestSchema.parse({})),

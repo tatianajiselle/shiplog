@@ -182,6 +182,7 @@ interface FeedItem {
   readonly areas: readonly string[];
   readonly audiences: readonly string[];
   readonly search: string;
+  readonly date: string;
   readonly fresh: boolean;
 }
 
@@ -190,8 +191,24 @@ interface FilterState {
   areas: Set<string>;
   audiences: Set<string>;
   query: string;
+  from: string;
+  to: string;
   onlyNew: boolean;
   limit: number;
+}
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+function readDate(params: URLSearchParams, key: string): string {
+  const value = params.get(key) ?? '';
+  return ISO_DATE.test(value) ? value : '';
+}
+
+function daysAgo(days: number): string {
+  const date = new Date();
+  date.setDate(date.getDate() - (days - 1));
+  const pad = (value: number): string => String(value).padStart(2, '0');
+  return `${String(date.getFullYear())}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
 function parseAreas(value: string | undefined): string[] {
@@ -223,11 +240,14 @@ function initFeed(): void {
   if (!feed) return;
 
   const entries = Array.from(feed.querySelectorAll<HTMLElement>('.entry'));
-  const fresh = newSinceLastVisit(
-    entries.map((el) => ({ id: el.id, date: el.closest<HTMLElement>('.day')?.dataset.day ?? '' })),
-  );
-  const items: FeedItem[] = entries.map((el) => ({
+  const dated = entries.map((el) => ({
+    id: el.id,
+    date: el.closest<HTMLElement>('.day')?.dataset.day ?? '',
+  }));
+  const fresh = newSinceLastVisit(dated);
+  const items: FeedItem[] = entries.map((el, index) => ({
     el,
+    date: dated[index]?.date ?? '',
     type: el.dataset.type ?? '',
     areas: parseAreas(el.dataset.areas),
     audiences: parseAreas(el.dataset.audiences),
@@ -252,6 +272,9 @@ function initFeed(): void {
   const since = document.querySelector<HTMLElement>('[data-since]');
   const sinceText = document.querySelector<HTMLElement>('[data-since-text]');
   const onlyNew = document.querySelector<HTMLButtonElement>('[data-only-new]');
+  const fromInput = document.querySelector<HTMLInputElement>('[data-date-from]');
+  const toInput = document.querySelector<HTMLInputElement>('[data-date-to]');
+  const presets = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-date-preset]'));
   const freshCount = items.filter((item) => item.fresh).length;
   if (since && sinceText && freshCount > 0) {
     since.hidden = false;
@@ -265,9 +288,15 @@ function initFeed(): void {
     areas: readList(params, 'area'),
     audiences: readList(params, 'audience'),
     query: (params.get('q') ?? '').trim(),
+    from: readDate(params, 'from'),
+    to: readDate(params, 'to'),
     onlyNew: false,
     limit: pageSize,
   };
+
+  if (state.from && state.to && state.from > state.to) {
+    [state.from, state.to] = [state.to, state.from];
+  }
 
   const setFor = (filter: string | undefined): Set<string> =>
     filter === 'area' ? state.areas : filter === 'audience' ? state.audiences : state.types;
@@ -277,6 +306,8 @@ function initFeed(): void {
     state.areas.size > 0 ||
     state.audiences.size > 0 ||
     state.query.length > 0 ||
+    state.from.length > 0 ||
+    state.to.length > 0 ||
     state.onlyNew;
 
   const hashTarget = window.location.hash
@@ -288,12 +319,29 @@ function initFeed(): void {
 
   if (search) search.value = state.query;
 
+  const syncDates = (): void => {
+    if (fromInput) {
+      fromInput.value = state.from;
+      fromInput.max = state.to || (toInput?.getAttribute('max') ?? '');
+    }
+    if (toInput) {
+      toInput.value = state.to;
+      toInput.min = state.from || (fromInput?.getAttribute('min') ?? '');
+    }
+    for (const preset of presets) {
+      const start = daysAgo(Number(preset.dataset.datePreset));
+      preset.setAttribute('aria-pressed', String(state.from === start && state.to === ''));
+    }
+  };
+
   const matches = (item: FeedItem, tokens: readonly string[]): boolean =>
     (state.types.size === 0 || state.types.has(item.type)) &&
     (state.areas.size === 0 || item.areas.some((area) => state.areas.has(area))) &&
     (state.audiences.size === 0 ||
       item.audiences.some((audience) => state.audiences.has(audience))) &&
     (!state.onlyNew || item.fresh) &&
+    (state.from === '' || item.date >= state.from) &&
+    (state.to === '' || item.date <= state.to) &&
     tokens.every((token) => item.search.includes(token));
 
   let matched: FeedItem[] = [];
@@ -324,7 +372,8 @@ function initFeed(): void {
         String(setFor(chip.dataset.filter).has(chip.dataset.value ?? '')),
       );
     }
-    const selected = state.types.size + state.areas.size + state.audiences.size;
+    const selected =
+      state.types.size + state.areas.size + state.audiences.size + (state.from || state.to ? 1 : 0);
     if (active) {
       active.hidden = selected === 0;
       active.textContent = String(selected);
@@ -333,6 +382,7 @@ function initFeed(): void {
       if (button.closest('[data-filter-panel]')) button.hidden = !hasFilters();
     }
     onlyNew?.setAttribute('aria-pressed', String(state.onlyNew));
+    syncDates();
   };
 
   const syncUrl = (): void => {
@@ -346,6 +396,8 @@ function initFeed(): void {
     setParam('area', state.areas);
     setParam('audience', state.audiences);
     setParam('q', state.query ? [state.query] : []);
+    setParam('from', state.from ? [state.from] : []);
+    setParam('to', state.to ? [state.to] : []);
     url.hash = '';
     window.history.replaceState(null, '', url);
   };
@@ -362,6 +414,25 @@ function initFeed(): void {
       const set = setFor(chip.dataset.filter);
       if (set.has(value)) set.delete(value);
       else set.add(value);
+      update();
+    });
+  }
+
+  const onDate = (): void => {
+    const from = fromInput && ISO_DATE.test(fromInput.value) ? fromInput.value : '';
+    const to = toInput && ISO_DATE.test(toInput.value) ? toInput.value : '';
+    [state.from, state.to] = from && to && from > to ? [to, from] : [from, to];
+    update();
+  };
+  fromInput?.addEventListener('change', onDate);
+  toInput?.addEventListener('change', onDate);
+
+  for (const preset of presets) {
+    preset.addEventListener('click', () => {
+      const start = daysAgo(Number(preset.dataset.datePreset));
+      const on = state.from === start && state.to === '';
+      state.from = on ? '' : start;
+      state.to = '';
       update();
     });
   }
@@ -405,6 +476,8 @@ function initFeed(): void {
     state.areas.clear();
     state.audiences.clear();
     state.query = '';
+    state.from = '';
+    state.to = '';
     state.onlyNew = false;
     if (search) search.value = '';
     update();

@@ -80,7 +80,7 @@ describe('timeline layout', () => {
 
   it('puts search and checkbox-style filters in a sidebar beside the feed', () => {
     expect(index).toMatch(
-      /<div class="wrap feed-layout">\s*<aside class="sidebar">\s*<div class="sidebar-intro">\s*<h1 class="display">Test log<\/h1>/,
+      /<div class="wrap feed-layout">\s*<aside class="sidebar">\s*<div class="sidebar-intro">\s*<p class="sticker" aria-hidden="true">[\s\S]*?<\/p>\s*<h1 class="display" style="--fit-chars: 4">Test log<\/h1>/,
     );
     expect(index).toContain(
       '<div class="sidebar-tools" role="search" aria-label="Filter changes">',
@@ -142,5 +142,50 @@ describe('subsystem cards and entry pages', () => {
     expect(get('entries/2026-12-02-a/index.html')).toMatch(
       /data-copy-markdown="\/entries\/2026-12-02-a\.md"\s+hidden/,
     );
+  });
+});
+
+describe('site chrome', () => {
+  const get = render(entries);
+
+  it('shows view links in the header and marks the current one', () => {
+    const areas = get('areas/index.html');
+    expect(areas).toContain('<nav class="site-nav" aria-label="Views">');
+    expect(areas).toMatch(/<a\s+href="\/areas\/"\s+aria-current="page"\s*>Subsystems<\/a/);
+    expect(get('index.html')).toMatch(/<a\s+href="\/"\s+aria-current="page"\s*>Timeline<\/a/);
+  });
+
+  it('labels the sticker with the count and the first ship month', () => {
+    expect(get('index.html')).toMatch(
+      /<span class="sticker-count">3 shipped<\/span>\s*<span class="sticker-note">since Sep 2026<\/span>/,
+    );
+    expect(get('areas/api/index.html')).toContain('in API · since Sep 2026');
+  });
+
+  it('preloads the display font and keeps the footer mark out of the accessibility tree', () => {
+    const index = get('index.html');
+    expect(index).toMatch(/rel="preload"\s+href="\/assets\/fonts\/display\.woff2"\s+as="font"/);
+    expect(index).toContain('<p class="footer-mark wrap" aria-hidden="true">Test log</p>');
+  });
+});
+
+describe('date range filter', () => {
+  const get = render(entries);
+
+  it('bounds the date inputs to the first and last ship day', () => {
+    const index = get('index.html');
+    expect(index).toContain('<p class="facet-label" id="facet-date">Date</p>');
+    expect(index).toMatch(/name="from"\s+min="2026-09-01"\s+max="2026-12-02"\s+data-date-from/);
+    expect(index).toMatch(/name="to"\s+min="2026-09-01"\s+max="2026-12-02"\s+data-date-to/);
+    expect(index.match(/data-date-preset="\d+"/g)).toEqual([
+      'data-date-preset="7"',
+      'data-date-preset="30"',
+      'data-date-preset="90"',
+    ]);
+  });
+
+  it('omits the date group when every change shipped on one day', () => {
+    const single = render([entry('2026-12-02-a', { footprint: [area('Web app')] })]);
+    expect(single('index.html')).not.toContain('data-date-range');
   });
 });

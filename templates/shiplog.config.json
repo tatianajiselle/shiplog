@@ -2,7 +2,7 @@
   "title": "Changelog",
   "description": "What shipped, and why.",
   "entries": "changelog",
-  "accent": "#c96442",
+  "accent": "#7553ff",
   "pageSize": 25,
   "areas": [
     { "name": "App", "match": ["src/**", "app/**"], "audience": ["users"] },

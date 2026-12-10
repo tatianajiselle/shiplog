@@ -68,6 +68,7 @@ interface LayoutOptions {
   readonly noindex?: boolean;
   readonly markdown?: string;
   readonly structured?: Record<string, unknown>;
+  readonly view?: View;
 }
 
 const JSON_LD_ESCAPES = /[<>&\u2028\u2029]/g;
@@ -95,8 +96,8 @@ function layout(ctx: RenderContext, options: LayoutOptions): string {
         <meta name="generator" content="${ctx.generator}" />
         <meta name="shiplog-diagrams" content="${resolveAsset(config.diagrams.script, ctx.base)}" />
         <meta name="color-scheme" content="light dark" />
-        <meta name="theme-color" content="#f8f6f1" media="(prefers-color-scheme: light)" />
-        <meta name="theme-color" content="#121211" media="(prefers-color-scheme: dark)" />
+        <meta name="theme-color" content="#f2f1ef" media="(prefers-color-scheme: light)" />
+        <meta name="theme-color" content="#1a1030" media="(prefers-color-scheme: dark)" />
         ${options.noindex ? html`<meta name="robots" content="noindex" />` : ''}
         ${canonical ? html`<link rel="canonical" href="${canonical}" />` : ''}
         <meta property="og:type" content="website" />
@@ -137,6 +138,13 @@ function layout(ctx: RenderContext, options: LayoutOptions): string {
         }
         ${options.structured ? jsonLd(options.structured) : ''}
         <link rel="icon" href="${href(ctx, 'assets/favicon.svg')}" type="image/svg+xml" />
+        <link
+          rel="preload"
+          href="${href(ctx, 'assets/fonts/display.woff2')}"
+          as="font"
+          type="font/woff2"
+          crossorigin
+        />
         <link rel="stylesheet" href="${href(ctx, `assets/style.css?v=${ctx.version}`)}" />
         <style>
           :root {
@@ -150,18 +158,33 @@ function layout(ctx: RenderContext, options: LayoutOptions): string {
       </head>
       <body class="${options.pageClass}">
         <a class="skip-link" href="#main">Skip to content</a>
-        ${siteHeader(ctx)} ${options.body} ${siteFooter(ctx)}
+        ${siteHeader(ctx, options.view)} ${options.body} ${siteFooter(ctx)}
       </body>
     </html>`;
   return `${doc.value.trim()}\n`;
 }
 
-function siteHeader(ctx: RenderContext): SafeHtml {
+function siteHeader(ctx: RenderContext, view?: View): SafeHtml {
   const { config } = ctx;
+  const views = availableViews(ctx);
   return html`<header class="site-header">
     <div class="wrap site-header-inner">
       <a class="brand" href="${href(ctx)}">${BRAND_MARK}<span>${config.title}</span></a>
-      <nav class="header-actions" aria-label="Site">
+      ${
+        views.length > 1
+          ? html`<nav class="site-nav" aria-label="Views">
+              ${views.map(
+                (item) =>
+                  html`<a
+                    href="${href(ctx, item === 'timeline' ? '' : GROUP_ROOTS[item])}"
+                    ${item === view ? html`aria-current="page"` : ''}
+                    >${VIEW_LABELS[item]}</a
+                  >`,
+              )}
+            </nav>`
+          : ''
+      }
+      <div class="header-actions">
         ${
           config.repo
             ? html`<a class="icon-button" href="https://github.com/${config.repo}"
@@ -169,23 +192,24 @@ function siteHeader(ctx: RenderContext): SafeHtml {
               >`
             : ''
         }
-        ${
-          ctx.feeds
-            ? html`<a class="icon-button" href="${href(ctx, 'feed.xml')}"
-                >${ICON_FEED}<span class="icon-label">Feed</span></a
-              >`
-            : ''
-        }
         <button class="icon-button theme-toggle" type="button" aria-label="Toggle color theme">
           ${ICON_SUN}${ICON_MOON}
         </button>
-      </nav>
+        ${
+          ctx.feeds
+            ? html`<a class="sticker-button" href="${href(ctx, 'feed.xml')}"
+                >${ICON_FEED}<span>Subscribe</span></a
+              >`
+            : ''
+        }
+      </div>
     </div>
   </header>`;
 }
 
 function siteFooter(ctx: RenderContext): SafeHtml {
   return html`<footer class="site-footer">
+    <p class="footer-mark wrap" aria-hidden="true">${ctx.config.title}</p>
     <div class="wrap site-footer-inner">
       <p>${ctx.config.title}</p>
       <p>
@@ -260,6 +284,45 @@ function audienceFacets(ctx: RenderContext, entries: readonly Entry[]): Facet[] 
 
 const FACET_VISIBLE = 8;
 
+const DATE_PRESETS = [7, 30, 90] as const;
+
+function dateGroup(entries: readonly Entry[]): SafeHtml {
+  const newest = entries[0]?.data.date;
+  const oldest = entries.at(-1)?.data.date;
+  if (!newest || !oldest || newest === oldest) return raw('');
+  return html`<div
+    class="facet date-range"
+    role="group"
+    aria-labelledby="facet-date"
+    data-date-range
+  >
+    <p class="facet-label" id="facet-date">Date</p>
+    <div class="date-presets">
+      ${DATE_PRESETS.map(
+        (days) =>
+          html`<button
+            class="date-preset"
+            type="button"
+            data-date-preset="${String(days)}"
+            aria-pressed="false"
+          >
+            ${String(days)} days
+          </button>`,
+      )}
+    </div>
+    <div class="date-fields">
+      <label class="date-field">
+        <span>From</span>
+        <input type="date" name="from" min="${oldest}" max="${newest}" data-date-from />
+      </label>
+      <label class="date-field">
+        <span>To</span>
+        <input type="date" name="to" min="${oldest}" max="${newest}" data-date-to />
+      </label>
+    </div>
+  </div>`;
+}
+
 function facetGroup(
   name: 'type' | 'area' | 'audience',
   label: string,
@@ -320,6 +383,7 @@ function sidebar(
   const without = (kind: GroupKind, facets: Facet[]): Facet[] =>
     current?.kind === kind ? facets.filter((facet) => facet.value !== current.key) : facets;
   const groups = [
+    dateGroup(entries),
     facetGroup('type', 'Type', typeFacets(entries), entries.length),
     facetGroup('area', 'Subsystem', without('area', areaFacets(ctx, entries)), entries.length),
     facetGroup(
@@ -395,10 +459,34 @@ const VIEW_LABELS: Record<View, string> = {
   audience: 'Audiences',
 };
 
-function viewNav(ctx: RenderContext, current: View): SafeHtml {
+function availableViews(ctx: RenderContext): View[] {
   const views: View[] = ['timeline'];
   if (ctx.views.areas) views.push('area');
   if (ctx.views.audiences) views.push('audience');
+  return views;
+}
+
+function fitWord(text: string, extra = 0): string {
+  const longest = Math.max(...text.split(/\s+/).map((word) => word.length));
+  return `--fit-chars: ${String(longest + extra)}`;
+}
+
+function sticker(entries: readonly Entry[], scope?: string): SafeHtml {
+  const oldest = entries.at(-1);
+  if (!oldest) return raw('');
+  const since = new Date(`${oldest.data.date}T00:00:00Z`).toLocaleDateString('en-US', {
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+  return html`<p class="sticker" aria-hidden="true">
+    <span class="sticker-count">${formatNumber(entries.length)} shipped</span>
+    <span class="sticker-note">${scope ? `in ${scope} · ` : ''}since ${since}</span>
+  </p>`;
+}
+
+function viewNav(ctx: RenderContext, current: View): SafeHtml {
+  const views = availableViews(ctx);
   if (views.length < 2) return raw('');
   return html`<nav class="view-nav" aria-label="View changes by">
     ${views.map(
@@ -470,7 +558,8 @@ function feedSection(
 }
 
 export function indexPage(ctx: RenderContext, entries: readonly Entry[]): string {
-  const intro = html`<h1 class="display">${ctx.config.title}</h1>
+  const intro = html`${sticker(entries)}
+    <h1 class="display" style="${fitWord(ctx.config.title)}">${ctx.config.title}</h1>
     ${ctx.config.description ? html`<p class="lede">${ctx.config.description}</p>` : ''}
     ${heroStats(entries)} ${viewNav(ctx, 'timeline')}`;
   const body = html`<main id="main">${feedSection(ctx, entries, intro)}</main>`;
@@ -481,6 +570,7 @@ export function indexPage(ctx: RenderContext, entries: readonly Entry[]): string
     path: '',
     body,
     pageClass: 'page-index',
+    view: 'timeline',
     structured: {
       '@type': 'CollectionPage',
       name: ctx.config.title,
@@ -634,7 +724,7 @@ export function overviewPage(
   const copy = OVERVIEW_COPY[kind];
   const body = html`<main id="main">
     <section class="hero wrap">
-      <h1 class="display">${copy.title}</h1>
+      <h1 class="display" style="${fitWord(copy.title)}">${copy.title}</h1>
       <p class="lede">${copy.lede}</p>
       ${heroStats(entries)} ${viewNav(ctx, kind)}
     </section>
@@ -648,6 +738,7 @@ export function overviewPage(
     path: GROUP_ROOTS[kind],
     body,
     pageClass: 'page-overview',
+    view: kind,
   });
 }
 
@@ -657,7 +748,10 @@ export function groupPage(ctx: RenderContext, group: Group): string {
       <a href="${href(ctx)}">All changes</a><span aria-hidden="true">/</span
       ><a href="${href(ctx, GROUP_ROOTS[group.kind])}">${copy.title}</a>
     </nav>
-    <h1 class="display group-display">${groupDot(ctx, group)}${group.label}</h1>
+    ${sticker(group.entries, group.label)}
+    <h1 class="display group-display" style="${fitWord(group.label, 1)}">
+      ${groupDot(ctx, group)}${group.label}
+    </h1>
     ${heroStats(group.entries)} ${groupActivity(ctx, group, 'large')}`;
   const body = html`<main id="main">${feedSection(ctx, group.entries, intro, group)}</main>`;
   return layout(ctx, {
@@ -666,6 +760,7 @@ export function groupPage(ctx: RenderContext, group: Group): string {
     path: groupPath(group),
     body,
     pageClass: 'page-group',
+    view: group.kind,
   });
 }
 
@@ -786,7 +881,7 @@ function entryStructuredData(ctx: RenderContext, entry: Entry): Record<string, u
 
 export function notFoundPage(ctx: RenderContext): string {
   const body = html`<main id="main" class="wrap narrow not-found">
-    <p class="not-found-code">404</p>
+    <p class="not-found-code" aria-hidden="true">404</p>
     <h1 class="display">This page didn’t ship</h1>
     <p class="lede">The change you’re looking for may have been renamed or never existed.</p>
     <p><a class="button" href="${href(ctx)}">Back to all changes</a></p>

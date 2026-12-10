@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parseConfig } from '../src/config.js';
 import { renderSite, type OutputFile } from '../src/render/site.js';
 import { frontmatterSchema, type Entry, type FrontmatterInput } from '../src/schema.js';
+import { SITE_ASSETS } from '../src/build.js';
 import { verifySite } from '../src/verify-site.js';
 
 function entry(slug: string, data: Partial<FrontmatterInput> = {}, body = ''): Entry {
@@ -36,7 +37,7 @@ const ENTRIES = [
 ];
 
 const MEDIA = ['media/before.png', 'media/after.png', 'media/chart.png'];
-const ASSETS = ['assets/style.css', 'assets/app.js'];
+const ASSETS = SITE_ASSETS;
 
 function render(base: string, url?: string): OutputFile[] {
   return renderSite({
