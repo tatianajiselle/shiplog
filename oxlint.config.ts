@@ -28,7 +28,6 @@ export default defineConfig({
   ],
   rules: {
     'typescript/restrict-template-expressions': ['error', { allowNumber: true }],
-    'unicorn/prefer-set-has': 'off',
     'unicorn/no-typeof-undefined': 'off',
     'unicorn/catch-error-name': 'off',
     'quality/no-unknown-returns': 'off',

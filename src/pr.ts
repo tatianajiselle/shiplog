@@ -371,10 +371,12 @@ export function typeFromLabels(
   mapping: Readonly<Record<string, ChangeType>>,
 ): ChangeType | undefined {
   const lookup = new Map(Object.entries(mapping).map(([k, v]) => [k.toLowerCase(), v]));
-  const found = labels.flatMap(
-    (label) => lookup.get(label.toLowerCase().replace(/^(type|kind)\s*[:/]\s*/, '')) ?? [],
+  const found = new Set(
+    labels.flatMap(
+      (label) => lookup.get(label.toLowerCase().replace(/^(type|kind)\s*[:/]\s*/, '')) ?? [],
+    ),
   );
-  return TYPE_PRIORITY.find((type) => found.includes(type));
+  return TYPE_PRIORITY.find((type) => found.has(type));
 }
 
 export const OTHER_AREA = 'Other';
