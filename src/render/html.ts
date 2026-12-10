@@ -54,7 +54,10 @@ export function html(strings: TemplateStringsArray, ...values: Array<HtmlValue>)
 }
 
 export function join(parts: ReadonlyArray<HtmlValue>, separator: HtmlValue = ''): SafeHtml {
-  const rendered = parts.map(serialize).filter((part) => part.length > 0);
+  const rendered = parts.flatMap((part) => {
+    const text = serialize(part);
+    return text.length > 0 ? [text] : [];
+  });
   return raw(rendered.join(serialize(separator)));
 }
 

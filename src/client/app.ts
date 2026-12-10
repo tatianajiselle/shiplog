@@ -103,7 +103,7 @@ function newSinceLastVisit(items: ReadonlyArray<Dated>): Set<string> {
     }
     const newest = items[0]?.date;
     if (newest && document.body.classList.contains('page-index')) {
-      const ids = items.filter((item) => item.date === newest).map((item) => item.id);
+      const ids = items.flatMap((item) => (item.date === newest ? [item.id] : []));
       localStorage.setItem(key, JSON.stringify({ date: newest, ids }));
     }
   } catch {
@@ -114,9 +114,9 @@ function newSinceLastVisit(items: ReadonlyArray<Dated>): Set<string> {
   }
   const { date, ids } = baseline;
   return new Set(
-    items
-      .filter((item) => item.date > date || (item.date === date && !ids.includes(item.id)))
-      .map((item) => item.id),
+    items.flatMap((item) =>
+      item.date > date || (item.date === date && !ids.includes(item.id)) ? [item.id] : [],
+    ),
   );
 }
 

@@ -361,9 +361,9 @@ export function tagsFromLabels(
   mapping: Readonly<Record<string, string>>,
 ): Array<string> {
   const lookup = new Map(Object.entries(mapping).map(([k, v]) => [k.toLowerCase(), v]));
-  return labels
-    .map((label) => lookup.get(label.toLowerCase().replace(/^(type|kind)\s*[:/]\s*/, '')))
-    .filter((tag): tag is string => tag !== undefined);
+  return labels.flatMap(
+    (label) => lookup.get(label.toLowerCase().replace(/^(type|kind)\s*[:/]\s*/, '')) ?? [],
+  );
 }
 
 export function typeFromLabels(
@@ -371,9 +371,9 @@ export function typeFromLabels(
   mapping: Readonly<Record<string, ChangeType>>,
 ): ChangeType | undefined {
   const lookup = new Map(Object.entries(mapping).map(([k, v]) => [k.toLowerCase(), v]));
-  const found = labels
-    .map((label) => lookup.get(label.toLowerCase().replace(/^(type|kind)\s*[:/]\s*/, '')))
-    .filter((type): type is ChangeType => type !== undefined);
+  const found = labels.flatMap(
+    (label) => lookup.get(label.toLowerCase().replace(/^(type|kind)\s*[:/]\s*/, '')) ?? [],
+  );
   return TYPE_PRIORITY.find((type) => found.includes(type));
 }
 
