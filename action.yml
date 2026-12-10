@@ -1,5 +1,5 @@
 name: Shiplog
-description: Turn merged pull requests into a visual, intent-first changelog site.
+description: Turn merged pull requests into a shiplog, a site that records the intent behind each change.
 author: Tatiana Ensslin
 branding:
   icon: book-open
@@ -243,7 +243,7 @@ runs:
         git -C "$DATA_DIR" \
           -c user.name="github-actions[bot]" \
           -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-          commit --quiet -m "chore(shiplog): add changelog entry for #$pr"
+          commit --quiet -m "chore(shiplog): add shiplog entry for #$pr"
         if ! git -C "$DATA_DIR" push --quiet origin "HEAD:refs/heads/$INPUT_BRANCH"; then
           git -C "$DATA_DIR" pull --quiet --rebase origin "$INPUT_BRANCH"
           git -C "$DATA_DIR" push --quiet origin "HEAD:refs/heads/$INPUT_BRANCH"

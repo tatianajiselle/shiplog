@@ -1,7 +1,7 @@
 {
   "name": "shiplog",
   "version": "0.1.0",
-  "description": "Turn merged pull requests into a visual, intent-first changelog site.",
+  "description": "Turn merged pull requests into a shiplog: a visual site that records the intent behind each change.",
   "license": "MIT",
   "author": "Tatiana Ensslin",
   "repository": {

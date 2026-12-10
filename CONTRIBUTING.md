@@ -9,7 +9,7 @@ npm ci
 npm run dev
 ```
 
-You need Node.js 20 or newer. `npm run dev` builds the CLI and serves the demo changelog from `examples/` at http://localhost:4321.
+You need Node.js 20 or newer. `npm run dev` builds the CLI and serves the demo shiplog from `examples/` at http://localhost:4321.
 
 ## Before you open a pull request
 
