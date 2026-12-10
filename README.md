@@ -9,8 +9,8 @@ Commit logs and changelogs say _what_ changed. A shiplog records _why_. Every pu
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-dark.png">
-    <img alt="A shiplog: entries grouped by day, each with a type badge, an intent summary, a before/after slider and a footprint bar" src="docs/screenshot-light.png" width="860">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/shiplog-dark.png">
+    <img alt="A shiplog: entries grouped by day, each with a type badge, an intent summary, a before/after slider and a footprint bar" src="docs/shiplog-light.png" width="860">
   </picture>
 </p>
 
