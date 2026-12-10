@@ -23,12 +23,12 @@ export default defineConfig({
       files: ['src/client/**'],
       rules: {
         'unicorn/prefer-top-level-await': 'off',
+        '@nkzw/no-instanceof': 'off',
       },
     },
   ],
   rules: {
     'typescript/restrict-template-expressions': ['error', { allowNumber: true }],
-    '@nkzw/no-instanceof': 'off',
     'quality/no-conditional-empty-object-spread': 'off',
     'quality/no-known-value-widening': 'off',
     'quality/no-unsafe-dictionary-type': 'off',
