@@ -37,7 +37,7 @@ export interface BuildResult {
 }
 
 export function normalizeBase(base: string): string {
-  const trimmed = base.trim().replace(/^\/+|\/+$/g, '');
+  const trimmed = base.trim().replaceAll(/^\/+|\/+$/g, '');
   if (trimmed && !/^[\w\-./~%]+$/.test(trimmed)) {
     throw new ShiplogError(`Invalid base path "${base}"`);
   }

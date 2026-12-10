@@ -13,7 +13,6 @@ export default defineConfig({
   ],
   rules: {
     'typescript/restrict-template-expressions': ['error', { allowNumber: true }],
-    'unicorn/prefer-string-replace-all': 'off',
     'quality/no-conditional-empty-object-spread': 'off',
     'typescript/no-unsafe-type-assertion': 'off',
     'quality/no-known-value-widening': 'off',

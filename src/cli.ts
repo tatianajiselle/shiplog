@@ -406,7 +406,7 @@ async function run(argv: ReadonlyArray<string>): Promise<number> {
       const port = parsePositiveInt(str('port'), '--port');
       await serve({ dir: str('dir') ?? 'site', port, base });
       process.stdout.write(
-        `${green('serving')} http://localhost:${port}${base === '/' ? '/' : `/${base.replace(/^\/+|\/+$/g, '')}/`}\n`,
+        `${green('serving')} http://localhost:${port}${base === '/' ? '/' : `/${base.replaceAll(/^\/+|\/+$/g, '')}/`}\n`,
       );
       return 0;
     }

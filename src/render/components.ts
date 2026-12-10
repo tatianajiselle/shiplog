@@ -349,7 +349,7 @@ function searchText(ctx: RenderContext, entry: Entry): string {
   ]
     .join(' ')
     .toLowerCase()
-    .replace(/\s+/g, ' ')
+    .replaceAll(/\s+/g, ' ')
     .trim();
 }
 

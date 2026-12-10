@@ -70,7 +70,7 @@ interface LayoutOptions {
 const JSON_LD_ESCAPES = /[<>&\u2028\u2029]/g;
 
 function jsonLd(value: Record<string, unknown>): SafeHtml {
-  const json = JSON.stringify({ '@context': 'https://schema.org', ...value }).replace(
+  const json = JSON.stringify({ '@context': 'https://schema.org', ...value }).replaceAll(
     JSON_LD_ESCAPES,
     (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`,
   );

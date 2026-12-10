@@ -129,7 +129,7 @@ function parseTable(rows: Array<string>): Array<Visual> {
 function cells(row: string): Array<string> {
   return row
     .trim()
-    .replace(/^\||\|$/g, '')
+    .replaceAll(/^\||\|$/g, '')
     .split(/(?<!\\)\|/)
     .map((cell) => cell.trim());
 }

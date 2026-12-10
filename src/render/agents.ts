@@ -36,11 +36,11 @@ function assetBase(ctx: RenderContext): string {
 }
 
 function oneLine(value: string): string {
-  return value.replace(/\s+/g, ' ').trim();
+  return value.replaceAll(/\s+/g, ' ').trim();
 }
 
 function linkText(value: string): string {
-  return oneLine(value).replace(/[\\[\]]/g, '\\$&');
+  return oneLine(value).replaceAll(/[\\[\]]/g, '\\$&');
 }
 
 function fence(language: string, content: string): string {
@@ -92,7 +92,7 @@ export function rebaseMarkdown(source: string, base: string): string {
       .map((part, index) =>
         index % 2 === 1
           ? part
-          : part.replace(
+          : part.replaceAll(
               INLINE_TARGET,
               (_, open: string, target: string) => open + rebaseTarget(target, base),
             ),

@@ -27,7 +27,7 @@ const ENTITIES: Record<string, string> = {
 };
 
 function unescapeAttr(value: string): string {
-  return value.replace(/&(amp|lt|gt|quot|#39|#96);/g, (entity) => ENTITIES[entity] ?? entity);
+  return value.replaceAll(/&(amp|lt|gt|quot|#39|#96);/g, (entity) => ENTITIES[entity] ?? entity);
 }
 
 function htmlTargets(content: string): Array<string> {

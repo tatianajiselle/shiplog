@@ -447,7 +447,7 @@ const PROCESS_SECTIONS = /^(test|tests|testing|how to test|test plan|checklist|v
 const FOOTER = /^\s*(?:🤖\s*)?(?:generated with\b.*|co-authored-by:.*)$/gim;
 
 function stripFooters(markdown: string): string {
-  return markdown.replace(FOOTER, '');
+  return markdown.replaceAll(FOOTER, '');
 }
 
 export interface DraftEntry {

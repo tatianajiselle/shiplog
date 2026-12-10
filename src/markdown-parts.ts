@@ -17,7 +17,7 @@ export function isSafeUrl(url: string): boolean {
 }
 
 export function stripComments(markdown: string): string {
-  return markdown.replace(/<!--[\s\S]*?(?:-->|$)/g, '');
+  return markdown.replaceAll(/<!--[\s\S]*?(?:-->|$)/g, '');
 }
 
 export function findImages(text: string): Array<FoundImage> {
@@ -48,27 +48,27 @@ export function findImages(text: string): Array<FoundImage> {
 }
 
 export function removeImages(text: string): string {
-  return text.replace(MD_IMAGE, '').replace(HTML_IMAGE, '');
+  return text.replaceAll(MD_IMAGE, '').replaceAll(HTML_IMAGE, '');
 }
 
 export function htmlImagesToMarkdown(text: string): string {
-  return text.replace(HTML_IMAGE, (tag) => {
+  return text.replaceAll(HTML_IMAGE, (tag) => {
     const [image] = findImages(tag);
-    return image ? `![${image.alt.replace(/[[\]]/g, '')}](${image.src})` : '';
+    return image ? `![${image.alt.replaceAll(/[[\]]/g, '')}](${image.src})` : '';
   });
 }
 
 export function toPlainText(markdown: string): string {
   return removeImages(markdown)
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-    .replace(/<[^>]+>/g, '')
-    .replace(/(\*\*|__|~~)(.+?)\1/g, '$2')
-    .replace(/(^|[^\w*])[*_]([^*_\n]+)[*_](?=[^\w*]|$)/g, '$1$2')
-    .replace(/`([^`]+)`/g, '$1')
-    .replace(/^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?/gm, '')
-    .replace(/^\s*>\s?/gm, '')
-    .replace(/^\s*#{1,6}\s+/gm, '')
-    .replace(/\s+/g, ' ')
+    .replaceAll(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replaceAll(/<[^>]+>/g, '')
+    .replaceAll(/(\*\*|__|~~)(.+?)\1/g, '$2')
+    .replaceAll(/(^|[^\w*])[*_]([^*_\n]+)[*_](?=[^\w*]|$)/g, '$1$2')
+    .replaceAll(/`([^`]+)`/g, '$1')
+    .replaceAll(/^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?/gm, '')
+    .replaceAll(/^\s*>\s?/gm, '')
+    .replaceAll(/^\s*#{1,6}\s+/gm, '')
+    .replaceAll(/\s+/g, ' ')
     .trim();
 }
 
@@ -83,7 +83,7 @@ export function truncate(text: string, max: number): string {
 
 export function firstParagraph(markdown: string): string {
   for (const block of markdown.split(/\r?\n\s*\r?\n/)) {
-    const text = toPlainText(block.replace(/^\s{0,3}#{1,6}\s.*$/gm, ''));
+    const text = toPlainText(block.replaceAll(/^\s{0,3}#{1,6}\s.*$/gm, ''));
     if (text) {
       return text;
     }
@@ -94,8 +94,8 @@ export function firstParagraph(markdown: string): string {
 export function normalizeHeading(heading: string): string {
   return heading
     .toLowerCase()
-    .replace(/[^a-z0-9 ]+/g, ' ')
-    .replace(/\s+/g, ' ')
+    .replaceAll(/[^a-z0-9 ]+/g, ' ')
+    .replaceAll(/\s+/g, ' ')
     .trim();
 }
 
@@ -141,9 +141,9 @@ export function splitSections(markdown: string): { preamble: string; sections: A
 
 function decodeEntities(value: string): string {
   return value
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&amp;/g, '&');
+    .replaceAll('&quot;', '"')
+    .replaceAll('&#39;', "'")
+    .replaceAll('&lt;', '<')
+    .replaceAll('&gt;', '>')
+    .replaceAll('&amp;', '&');
 }

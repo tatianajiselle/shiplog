@@ -18,7 +18,7 @@ const ESCAPES: Record<string, string> = {
 };
 
 export function escapeHtml(value: string): string {
-  return value.replace(/[&<>"'`]/g, (char) => ESCAPES[char] ?? char);
+  return value.replaceAll(/[&<>"'`]/g, (char) => ESCAPES[char] ?? char);
 }
 
 export function raw(value: string): SafeHtml {
