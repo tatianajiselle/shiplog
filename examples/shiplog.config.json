@@ -1,6 +1,6 @@
 {
-  "title": "Orbit Changelog",
-  "description": "What shipped in Orbit, why it shipped, and where it landed in the system.",
+  "title": "Orbit Shiplog",
+  "description": "The intent behind each change in Orbit, and where it landed in the system.",
   "entries": "changelog",
   "pageSize": 6,
   "areas": [

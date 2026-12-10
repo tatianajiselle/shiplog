@@ -8,7 +8,7 @@ import { tempDir } from './helpers.js';
 describe('config', () => {
   it('fills defaults', () => {
     const config = parseConfig({});
-    expect(config).toMatchObject({ title: 'Changelog', entries: 'changelog', basePath: '/' });
+    expect(config).toMatchObject({ title: 'Shiplog', entries: 'changelog', basePath: '/' });
     expect(config.ingest.skipLabels).toContain('skip-changelog');
     expect(config.diagrams.script).toMatch(/^https:\/\/cdn\.jsdelivr\.net\/npm\/mermaid@11\//);
   });

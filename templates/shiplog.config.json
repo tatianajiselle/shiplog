@@ -1,6 +1,6 @@
 {
-  "title": "Changelog",
-  "description": "What shipped, and why.",
+  "title": "Shiplog",
+  "description": "The intent behind each change.",
   "entries": "changelog",
   "accent": "#7553ff",
   "pageSize": 25,

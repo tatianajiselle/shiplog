@@ -1,13 +1,16 @@
 # shiplog
 
-**An intent-first changelog, generated from merged pull requests.**
+**The intent behind every change, generated from merged pull requests.**
 
-Commit logs say _what_ changed. shiplog records _why_. Every pull request that merges to `main` becomes a changelog entry with the intent behind it, a before/after slider for anything visual, and a footprint of the parts of the system it touched. The result is a fast static site, in light mode and a violet dark mode, with bundled open-licensed fonts, that anyone on the team can scan to see what shipped and why it mattered.
+A **changelog** is the log of the change: what changed, and when.<br>
+A **shiplog** is the intent behind the change: why it shipped, who it is for, and where it landed.
+
+Commit logs and changelogs say _what_ changed. A shiplog records _why_. Every pull request that merges to `main` becomes a shiplog entry with the intent behind it, a before/after slider for anything visual, and a footprint of the parts of the system it touched. The result is a fast static site, in light mode and a violet dark mode, with bundled open-licensed fonts, that anyone on the team can scan to see what shipped and why it mattered.
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-dark.png">
-    <img alt="A shiplog changelog: entries grouped by day, each with a type badge, an intent summary, a before/after slider and a footprint bar" src="docs/screenshot-light.png" width="860">
+    <img alt="A shiplog: entries grouped by day, each with a type badge, an intent summary, a before/after slider and a footprint bar" src="docs/screenshot-light.png" width="860">
   </picture>
 </p>
 
@@ -41,9 +44,9 @@ This scaffolds the following files and never overwrites without `--force`:
 | `.github/workflows/shiplog-preview.yml` | Renders the would-be entry on every open PR          |
 | `changelog/media/.gitkeep`              | Home for images you commit alongside entries         |
 
-Then, in your repository settings, set **Pages → Source** to **GitHub Actions**. Merge a PR and the changelog goes live.
+Then, in your repository settings, set **Pages → Source** to **GitHub Actions**. Merge a PR and your shiplog goes live.
 
-To seed the changelog with your history:
+To seed your shiplog with your history:
 
 ```sh
 npx github:tatianajiselle/shiplog backfill --limit 50
@@ -200,7 +203,7 @@ Relative image paths resolve against the site root. Commit images under `changel
 
 ## For agents
 
-Every build writes machine-readable copies of the changelog next to the HTML. Links are absolute when `url` is set and root-relative otherwise.
+Every build writes machine-readable copies of the shiplog next to the HTML. Links are absolute when `url` is set and root-relative otherwise.
 
 | Path                    | What it holds                                                                                          |
 | ----------------------- | ------------------------------------------------------------------------------------------------------ |
@@ -238,8 +241,8 @@ An entry in `changelog.json`, with some fields left out:
 
 | Field                | Default                              | Description                                                                                                                                                                                                    |
 | -------------------- | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `title`              | `"Changelog"`                        | Site title                                                                                                                                                                                                     |
-| `description`        | `"What shipped, and why."`           | Subtitle and feed description                                                                                                                                                                                  |
+| `title`              | `"Shiplog"`                          | Site title                                                                                                                                                                                                     |
+| `description`        | `"The intent behind each change."`   | Subtitle and feed description                                                                                                                                                                                  |
 | `url`                | none                                 | Absolute site URL. Required for feeds; the action sets it from Pages                                                                                                                                           |
 | `basePath`           | `"/"`                                | Path prefix, such as `/my-repo/` for project Pages sites                                                                                                                                                       |
 | `repo`               | none                                 | `owner/name`, used for PR lookups and links                                                                                                                                                                    |
@@ -256,7 +259,7 @@ An entry in `changelog.json`, with some fields left out:
 
 ```json
 {
-  "title": "Acme changelog",
+  "title": "Acme shiplog",
   "accent": "#3e63dd",
   "areas": [
     { "name": "Web", "match": ["apps/web/**"] },
@@ -322,7 +325,7 @@ Global: --root <dir>  --entries <dir>  --help  --version
 
 Outputs: `site`, the built site directory, and `entry`, the file written by this run.
 
-With `comment: true`, the preview is posted as a single pull request comment that is edited in place on every push, so reviewers see what the changelog will say without opening the job. The workflow needs `pull-requests: write`. Pull requests from forks get a read-only token, so for them the preview stays in the job summary. A failed comment only logs a warning; with `strict`, the check still fails on its own.
+With `comment: true`, the preview is posted as a single pull request comment that is edited in place on every push, so reviewers see what the shiplog will say without opening the job. The workflow needs `pull-requests: write`. Pull requests from forks get a read-only token, so for them the preview stays in the job summary. A failed comment only logs a warning; with `strict`, the check still fails on its own.
 
 ### Deploying somewhere other than Pages
 
@@ -336,7 +339,7 @@ With `deploy: none` the action writes the entry and builds the site, then hands 
     url: https://example.com/changelog/
     base-path: /changelog/
 
-- run: npx wrangler pages deploy "${{ steps.shiplog.outputs.site }}" --project-name changelog
+- run: npx wrangler pages deploy "${{ steps.shiplog.outputs.site }}" --project-name shiplog
   env:
     CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
 ```
@@ -350,7 +353,7 @@ npm run dev
 npm run check
 ```
 
-`npm run dev` builds the demo changelog in `examples/` and serves it at http://localhost:4321. `npm run check` runs formatting, lint, type checks and tests, the same as CI.
+`npm run dev` builds the demo shiplog in `examples/` and serves it at http://localhost:4321. `npm run check` runs formatting, lint, type checks and tests, the same as CI.
 
 `npm run bundle` writes the self-contained CLI that release tags ship in `dist-action/`, so the Action runs without installing or compiling anything.
 
