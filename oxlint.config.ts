@@ -21,7 +21,6 @@ export default defineConfig({
   ],
   rules: {
     'typescript/restrict-template-expressions': ['error', { allowNumber: true }],
-    'quality/no-known-value-widening': 'off',
     'quality/no-unsafe-dictionary-type': 'off',
     'unicorn/consistent-function-scoping': 'off',
     'quality/no-array-filter-map': 'off',
@@ -35,5 +34,6 @@ export default defineConfig({
     'no-promise-executor-return': 'off',
     '@nkzw/no-instanceof': 'off',
     'quality/no-conditional-empty-object-spread': 'off',
+    'quality/no-known-value-widening': 'off',
   },
 });
