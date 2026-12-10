@@ -87,9 +87,9 @@ describe('loadEntries', () => {
     await writeFile(path.join(dir, 'b.md'), valid(pr));
     await writeFile(path.join(dir, 'c.md'), valid({ type: 'nope' }));
     await writeFile(path.join(dir, 'd.md'), 'nothing');
-    const error = await loadEntries(dir).catch((e: unknown) => e);
-    expect(error).toBeInstanceOf(ShiplogError);
-    const details = (error as ShiplogError).details.join('\n');
+    const failure = await loadEntries(dir).catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(ShiplogError);
+    const details = (failure as ShiplogError).details.join('\n');
     expect(details).toMatch(/c\.md: invalid entry: type/);
     expect(details).toMatch(/d\.md: missing YAML frontmatter/);
     expect(details).toMatch(/PR #3 is already used/);
