@@ -11,9 +11,16 @@ export default defineConfig({
     'site/**',
     'coverage/**',
   ],
+  overrides: [
+    {
+      files: ['test/**'],
+      rules: {
+        'typescript/no-unsafe-type-assertion': 'off',
+      },
+    },
+  ],
   rules: {
     'typescript/restrict-template-expressions': ['error', { allowNumber: true }],
-    'typescript/no-unsafe-type-assertion': 'off',
     'quality/no-known-value-widening': 'off',
     'quality/no-unsafe-dictionary-type': 'off',
     'unicorn/consistent-function-scoping': 'off',

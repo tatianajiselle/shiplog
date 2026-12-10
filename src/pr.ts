@@ -69,25 +69,18 @@ export function parsePullRequest(input: unknown, source = 'pull request'): GhPul
   return result.data;
 }
 
-const SECTION_ALIASES = {
-  intent: ['intent', 'why', 'motivation', 'context', 'problem', 'background'],
-  changes: ['what changed', 'changes', 'summary', 'description', 'what', 'overview'],
-  visuals: ['visuals', 'screenshots', 'screenshot', 'before after', 'demo', 'preview', 'media'],
-  changelog: ['changelog', 'release notes', 'release note', 'shiplog'],
-  extra: ['migration', 'rollout', 'notes', 'risks', 'breaking changes'],
-} as const;
+type SectionKind = 'intent' | 'changes' | 'visuals' | 'changelog' | 'extra';
 
-type SectionKind = keyof typeof SECTION_ALIASES;
+const SECTION_ALIASES: ReadonlyArray<readonly [SectionKind, ReadonlyArray<string>]> = [
+  ['intent', ['intent', 'why', 'motivation', 'context', 'problem', 'background']],
+  ['changes', ['what changed', 'changes', 'summary', 'description', 'what', 'overview']],
+  ['visuals', ['visuals', 'screenshots', 'screenshot', 'before after', 'demo', 'preview', 'media']],
+  ['changelog', ['changelog', 'release notes', 'release note', 'shiplog']],
+  ['extra', ['migration', 'rollout', 'notes', 'risks', 'breaking changes']],
+];
 
 function classify(section: Section): SectionKind | undefined {
-  for (const [kind, aliases] of Object.entries(SECTION_ALIASES) as Array<
-    [SectionKind, ReadonlyArray<string>]
-  >) {
-    if (aliases.includes(section.key)) {
-      return kind;
-    }
-  }
-  return undefined;
+  return SECTION_ALIASES.find(([, aliases]) => aliases.includes(section.key))?.[0];
 }
 
 export interface Directives {

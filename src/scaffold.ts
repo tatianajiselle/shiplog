@@ -3,7 +3,6 @@ import path from 'node:path';
 import { ShiplogError } from './errors.js';
 import { serializeFrontmatter } from './frontmatter.js';
 import { CHANGE_TYPES, STAGES, frontmatterSchema } from './schema.js';
-import type { ChangeType, Stage } from './schema.js';
 import { entryFilename } from './slug.js';
 import { describeIssues } from './errors.js';
 
@@ -63,13 +62,14 @@ export interface NewEntryOptions {
 }
 
 export async function createEntry(options: NewEntryOptions): Promise<string> {
-  const type = (options.type ?? 'improvement') as ChangeType;
-  if (!CHANGE_TYPES.includes(type)) {
+  const requested = options.type ?? 'improvement';
+  const type = CHANGE_TYPES.find((candidate) => candidate === requested);
+  if (!type) {
     throw new ShiplogError(`Unknown type "${options.type ?? ''}"`, [
       `use one of: ${CHANGE_TYPES.join(', ')}`,
     ]);
   }
-  if (options.stage !== undefined && !STAGES.includes(options.stage as Stage)) {
+  if (options.stage !== undefined && !STAGES.some((stage) => stage === options.stage)) {
     throw new ShiplogError(`Unknown stage "${options.stage}"`, [
       `use one of: ${STAGES.join(', ')}`,
     ]);

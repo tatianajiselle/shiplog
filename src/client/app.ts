@@ -559,6 +559,21 @@ interface DiagramRenderer {
   run(options: { nodes: Array<HTMLElement>; suppressErrors?: boolean }): Promise<void>;
 }
 
+function isDiagramModule(value: unknown): value is { default: DiagramRenderer } {
+  if (typeof value !== 'object' || value === null || !('default' in value)) {
+    return false;
+  }
+  const renderer: unknown = value.default;
+  return (
+    typeof renderer === 'object' &&
+    renderer !== null &&
+    'initialize' in renderer &&
+    'run' in renderer &&
+    typeof renderer.initialize === 'function' &&
+    typeof renderer.run === 'function'
+  );
+}
+
 function diagramTheme(): Record<string, unknown> {
   const style = getComputedStyle(document.body);
   const token = (name: string): string => style.getPropertyValue(name).trim();
@@ -640,7 +655,11 @@ async function initDiagrams(): Promise<void> {
 
   let renderer: DiagramRenderer;
   try {
-    const loaded = (await import(script)) as { default: DiagramRenderer };
+    const loaded: unknown = await import(script);
+    if (!isDiagramModule(loaded)) {
+      fallback(nodes);
+      return;
+    }
     renderer = loaded.default;
   } catch {
     fallback(nodes);
@@ -678,7 +697,9 @@ async function initDiagrams(): Promise<void> {
 
   const pairs = new ResizeObserver((records) => {
     for (const record of records) {
-      fitDiagramPair(record.target as HTMLElement);
+      if (record.target instanceof HTMLElement) {
+        fitDiagramPair(record.target);
+      }
     }
   });
   for (const pair of document.querySelectorAll<HTMLElement>('.diagram-pair')) {
@@ -687,9 +708,9 @@ async function initDiagrams(): Promise<void> {
 
   const observer = new IntersectionObserver(
     (records) => {
-      const batch = records
-        .filter((record) => record.isIntersecting)
-        .map((record) => record.target as HTMLElement);
+      const batch = records.flatMap((record) =>
+        record.isIntersecting && record.target instanceof HTMLElement ? [record.target] : [],
+      );
       for (const node of batch) {
         observer.unobserve(node);
         drawn.add(node);

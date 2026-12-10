@@ -167,7 +167,8 @@ async function readPullRequest(
 async function readStdin(): Promise<string> {
   const chunks: Array<Buffer> = [];
   for await (const chunk of process.stdin) {
-    chunks.push(chunk as Buffer);
+    const data: unknown = chunk;
+    chunks.push(Buffer.isBuffer(data) ? data : Buffer.from(String(data)));
   }
   return Buffer.concat(chunks).toString('utf8');
 }
@@ -228,12 +229,19 @@ async function run(argv: ReadonlyArray<string>): Promise<number> {
     throw new UsageError(`Unknown command "${first}"`, ['run shiplog --help']);
   }
 
-  const { values, positionals } = parseArgs({
+  const parsed = parseArgs({
     args: [...rest],
     options: { ...GLOBAL_OPTIONS, ...COMMAND_OPTIONS[first] },
     allowPositionals: first === 'new',
     strict: true,
-  }) as { values: Record<string, string | boolean | undefined>; positionals: Array<string> };
+  });
+  const values: Record<string, string | boolean | undefined> = {};
+  for (const [key, value] of Object.entries(parsed.values)) {
+    if (typeof value === 'string' || typeof value === 'boolean') {
+      values[key] = value;
+    }
+  }
+  const { positionals } = parsed;
 
   if (values.help) {
     process.stdout.write(`${COMMAND_HELP[first] ?? HELP}\n`);
@@ -419,11 +427,10 @@ async function mapLimit<T, R>(
   fn: (item: T) => Promise<R>,
 ): Promise<Array<R>> {
   const results = new Array<R>(items.length);
-  let next = 0;
+  const queue = items.entries();
   const worker = async () => {
-    while (next < items.length) {
-      const index = next++;
-      results[index] = await fn(items[index] as T);
+    for (const [index, item] of queue) {
+      results[index] = await fn(item);
     }
   };
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));

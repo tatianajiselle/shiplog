@@ -7,7 +7,9 @@ const TABLE_DIVIDER = /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/;
 const LABEL = /^(before|after)\s*:?$/i;
 const FENCE_OPEN = /^\s{0,3}(`{3,}|~{3,})\s*([\w-]*)/;
 
-type Side = 'before' | 'after';
+const SIDES = ['before', 'after'] as const;
+
+type Side = (typeof SIDES)[number];
 type Item = { kind: 'image'; image: FoundImage } | { kind: 'diagram'; source: string };
 
 function readFence(
@@ -78,8 +80,8 @@ export function parseVisuals(section: string): Array<Visual> {
     }
 
     const line = lines[i] ?? '';
-    const label = LABEL.exec(toPlainText(removeImages(line)))?.[1]?.toLowerCase() as
-      Side | undefined;
+    const match = LABEL.exec(toPlainText(removeImages(line)))?.[1]?.toLowerCase();
+    const label = SIDES.find((side) => side === match);
     if (label) {
       pendingLabel = label;
     }
