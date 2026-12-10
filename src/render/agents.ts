@@ -40,7 +40,7 @@ function oneLine(value: string): string {
 }
 
 function linkText(value: string): string {
-  return oneLine(value).replaceAll(/[\\[\]]/g, '\\$&');
+  return oneLine(value).replaceAll(/[\\[\]]/g, String.raw`\$&`);
 }
 
 function fence(language: string, content: string): string {
