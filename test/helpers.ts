@@ -5,7 +5,7 @@ import { afterEach } from 'vitest';
 import { parseConfig, type ConfigInput } from '../src/config.js';
 import { parsePullRequest, type GhPullRequest } from '../src/pr.js';
 
-const temps: string[] = [];
+const temps: Array<string> = [];
 
 afterEach(async () => {
   await Promise.all(temps.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));

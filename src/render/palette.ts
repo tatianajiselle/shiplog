@@ -20,7 +20,10 @@ export function isOtherArea(name: string): boolean {
   return name.trim().toLowerCase() === 'other';
 }
 
-export function buildAreaColors(entries: readonly Entry[], config: Config): Map<string, string> {
+export function buildAreaColors(
+  entries: ReadonlyArray<Entry>,
+  config: Config,
+): Map<string, string> {
   const colors = new Map<string, string>();
   let next = 0;
   const take = (): string => AREA_PALETTE[next++ % AREA_PALETTE.length] ?? AREA_PALETTE[0];

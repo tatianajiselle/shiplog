@@ -37,7 +37,7 @@ function firstImage(url: string, entry: Entry): string | undefined {
   return image === undefined ? undefined : resolveAsset(image, absoluteBase(url));
 }
 
-export function atomFeed(ctx: RenderContext, url: string, entries: readonly Entry[]): string {
+export function atomFeed(ctx: RenderContext, url: string, entries: ReadonlyArray<Entry>): string {
   const items = entries.slice(0, FEED_LIMIT);
   const updated = items[0] ? isoTimestamp(items[0].data.date) : new Date(0).toISOString();
   const x = escapeHtml;
@@ -75,7 +75,7 @@ export function atomFeed(ctx: RenderContext, url: string, entries: readonly Entr
   return `${lines.filter(Boolean).join('\n')}\n`;
 }
 
-export function jsonFeed(ctx: RenderContext, url: string, entries: readonly Entry[]): string {
+export function jsonFeed(ctx: RenderContext, url: string, entries: ReadonlyArray<Entry>): string {
   const feed = {
     version: 'https://jsonfeed.org/version/1.1',
     title: ctx.config.title,
@@ -106,8 +106,8 @@ export function jsonFeed(ctx: RenderContext, url: string, entries: readonly Entr
 
 export function sitemap(
   url: string,
-  entries: readonly Entry[],
-  pages: readonly string[] = [],
+  entries: ReadonlyArray<Entry>,
+  pages: ReadonlyArray<string> = [],
 ): string {
   const urls = [
     { loc: absoluteBase(url), lastmod: entries[0]?.data.date },

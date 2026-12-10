@@ -9,10 +9,13 @@ const FENCE_OPEN = /^\s{0,3}(`{3,}|~{3,})\s*([\w-]*)/;
 type Side = 'before' | 'after';
 type Item = { kind: 'image'; image: FoundImage } | { kind: 'diagram'; source: string };
 
-function readFence(lines: string[], start: number): { source: string; end: number; lang: string } {
+function readFence(
+  lines: Array<string>,
+  start: number,
+): { source: string; end: number; lang: string } {
   const open = FENCE_OPEN.exec(lines[start] ?? '');
   const marker = open?.[1] ?? '```';
-  const body: string[] = [];
+  const body: Array<string> = [];
   let i = start + 1;
   for (; i < lines.length; i++) {
     const close = /^\s{0,3}(`{3,}|~{3,})\s*$/.exec(lines[i] ?? '');
@@ -24,8 +27,8 @@ function readFence(lines: string[], start: number): { source: string; end: numbe
   return { source: body.join('\n').trim(), end: i, lang: (open?.[2] ?? '').toLowerCase() };
 }
 
-export function parseVisuals(section: string): Visual[] {
-  const visuals: Visual[] = [];
+export function parseVisuals(section: string): Array<Visual> {
+  const visuals: Array<Visual> = [];
   const lines = section.split(/\r?\n/);
   let pendingLabel: Side | undefined;
   let pendingBefore: Item | undefined;
@@ -62,7 +65,7 @@ export function parseVisuals(section: string): Visual[] {
     }
 
     if (TABLE_ROW.test(lines[i] ?? '')) {
-      const table: string[] = [];
+      const table: Array<string> = [];
       while (i < lines.length && TABLE_ROW.test(lines[i] ?? '')) {
         table.push(lines[i++] ?? '');
       }
@@ -87,7 +90,7 @@ export function parseVisuals(section: string): Visual[] {
   return dedupe(visuals);
 }
 
-function parseTable(rows: string[]): Visual[] {
+function parseTable(rows: Array<string>): Array<Visual> {
   const [header = '', ...rest] = rows;
   const headerCells = cells(header).map((cell) => toPlainText(cell).toLowerCase());
   const hasDivider = rest[0] !== undefined && TABLE_DIVIDER.test(rest[0]);
@@ -95,7 +98,7 @@ function parseTable(rows: string[]): Visual[] {
   const beforeAt = headerCells.findIndex((cell) => cell.includes('before'));
   const afterAt = headerCells.findIndex((cell) => cell.includes('after'));
   const paired = hasDivider && beforeAt >= 0 && afterAt >= 0;
-  const visuals: Visual[] = [];
+  const visuals: Array<Visual> = [];
 
   for (const row of body) {
     const rowCells = cells(row);
@@ -122,7 +125,7 @@ function parseTable(rows: string[]): Visual[] {
   return visuals;
 }
 
-function cells(row: string): string[] {
+function cells(row: string): Array<string> {
   return row
     .trim()
     .replace(/^\||\|$/g, '')
@@ -161,7 +164,7 @@ function compare(before: FoundImage, after: FoundImage, caption?: string): Visua
   };
 }
 
-function dedupe(visuals: Visual[]): Visual[] {
+function dedupe(visuals: Array<Visual>): Array<Visual> {
   const seen = new Set<string>();
   return visuals.filter((visual) => {
     const key =

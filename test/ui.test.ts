@@ -19,7 +19,7 @@ function entry(slug: string, data: Partial<FrontmatterInput> = {}): Entry {
   };
 }
 
-function render(entries: Entry[]) {
+function render(entries: Array<Entry>) {
   const files = renderSite({
     entries,
     config: parseConfig({

@@ -306,7 +306,7 @@ describe('fallback type inference', () => {
   });
 
   it('tags pull requests that only touch docs, tests or CI as internal improvements', () => {
-    const dataOf = (files: { path: string }[]) =>
+    const dataOf = (files: Array<{ path: string }>) =>
       entryOf(
         pullRequestToEntry(
           pr({

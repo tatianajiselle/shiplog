@@ -13,7 +13,7 @@ export interface Group {
   readonly key: string;
   readonly slug: string;
   readonly label: string;
-  readonly entries: readonly Entry[];
+  readonly entries: ReadonlyArray<Entry>;
 }
 
 export const GROUP_ROOTS: Record<GroupKind, string> = {
@@ -44,15 +44,15 @@ export function areaSlugs(names: Iterable<string>): Map<string, string> {
 }
 
 export function areaGroups(
-  entries: readonly Entry[],
+  entries: ReadonlyArray<Entry>,
   slugs: ReadonlyMap<string, string>,
-  order: readonly string[] = [],
-): Group[] {
+  order: ReadonlyArray<string> = [],
+): Array<Group> {
   const rank = (name: string): number => {
     const index = order.indexOf(name);
     return index === -1 ? order.length : index;
   };
-  const byArea = new Map<string, Entry[]>();
+  const byArea = new Map<string, Array<Entry>>();
   for (const entry of entries) {
     for (const area of entry.data.footprint) {
       byArea.set(area.area, [...(byArea.get(area.area) ?? []), entry]);
@@ -75,21 +75,23 @@ export function areaGroups(
     }));
 }
 
-export function audienceGroups(entries: readonly Entry[], config: Config): Group[] {
-  const buckets = new Map<string, Entry[]>();
+export function audienceGroups(entries: ReadonlyArray<Entry>, config: Config): Array<Group> {
+  const buckets = new Map<string, Array<Entry>>();
   for (const entry of entries) {
     const audiences = entryAudiences(entry, config);
     for (const key of audiences.length > 0 ? audiences : [UNDER_THE_HOOD]) {
       buckets.set(key, [...(buckets.get(key) ?? []), entry]);
     }
   }
-  const groups: Group[] = AUDIENCES.filter((audience) => buckets.has(audience)).map((audience) => ({
-    kind: 'audience',
-    key: audience,
-    slug: audience,
-    label: AUDIENCE_LABELS[audience],
-    entries: buckets.get(audience) ?? [],
-  }));
+  const groups: Array<Group> = AUDIENCES.filter((audience) => buckets.has(audience)).map(
+    (audience) => ({
+      kind: 'audience',
+      key: audience,
+      slug: audience,
+      label: AUDIENCE_LABELS[audience],
+      entries: buckets.get(audience) ?? [],
+    }),
+  );
   const rest = buckets.get(UNDER_THE_HOOD);
   if (rest) {
     groups.push({

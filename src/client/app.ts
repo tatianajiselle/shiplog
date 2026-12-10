@@ -62,7 +62,7 @@ const SEEN_KEY = 'shiplog-seen';
 
 interface Seen {
   readonly date: string;
-  readonly ids: readonly string[];
+  readonly ids: ReadonlyArray<string>;
 }
 
 interface Dated {
@@ -89,7 +89,7 @@ function readSeen(value: string | null): Seen | undefined {
   }
 }
 
-function newSinceLastVisit(items: readonly Dated[]): Set<string> {
+function newSinceLastVisit(items: ReadonlyArray<Dated>): Set<string> {
   const brand = document.querySelector('.brand')?.getAttribute('href') ?? '/';
   const key = `${SEEN_KEY}:${brand}`;
   let baseline: Seen | undefined;
@@ -205,8 +205,8 @@ function initCopyMarkdown(): void {
 interface FeedItem {
   readonly el: HTMLElement;
   readonly type: string;
-  readonly areas: readonly string[];
-  readonly audiences: readonly string[];
+  readonly areas: ReadonlyArray<string>;
+  readonly audiences: ReadonlyArray<string>;
   readonly search: string;
   readonly date: string;
   readonly fresh: boolean;
@@ -237,7 +237,7 @@ function daysAgo(days: number): string {
   return `${String(date.getFullYear())}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-function parseAreas(value: string | undefined): string[] {
+function parseAreas(value: string | undefined): Array<string> {
   if (!value) {
     return [];
   }
@@ -277,7 +277,7 @@ function initFeed(): void {
     date: el.closest<HTMLElement>('.day')?.dataset.day ?? '',
   }));
   const fresh = newSinceLastVisit(dated);
-  const items: FeedItem[] = entries.map((el, index) => ({
+  const items: Array<FeedItem> = entries.map((el, index) => ({
     el,
     date: dated[index]?.date ?? '',
     type: el.dataset.type ?? '',
@@ -370,7 +370,7 @@ function initFeed(): void {
     }
   };
 
-  const matches = (item: FeedItem, tokens: readonly string[]): boolean =>
+  const matches = (item: FeedItem, tokens: ReadonlyArray<string>): boolean =>
     (state.types.size === 0 || state.types.has(item.type)) &&
     (state.areas.size === 0 || item.areas.some((area) => state.areas.has(area))) &&
     (state.audiences.size === 0 ||
@@ -380,7 +380,7 @@ function initFeed(): void {
     (state.to === '' || item.date <= state.to) &&
     tokens.every((token) => item.search.includes(token));
 
-  let matched: FeedItem[] = [];
+  let matched: Array<FeedItem> = [];
 
   const apply = (): void => {
     const tokens = state.query.toLowerCase().split(/\s+/).filter(Boolean);
@@ -556,7 +556,7 @@ function initFeed(): void {
 
 interface DiagramRenderer {
   initialize(config: Record<string, unknown>): void;
-  run(options: { nodes: HTMLElement[]; suppressErrors?: boolean }): Promise<void>;
+  run(options: { nodes: Array<HTMLElement>; suppressErrors?: boolean }): Promise<void>;
 }
 
 function diagramTheme(): Record<string, unknown> {
@@ -622,7 +622,7 @@ async function initDiagrams(): Promise<void> {
   const script = document
     .querySelector<HTMLMetaElement>('meta[name="shiplog-diagrams"]')
     ?.content.trim();
-  const fallback = (list: readonly HTMLElement[]): void => {
+  const fallback = (list: ReadonlyArray<HTMLElement>): void => {
     for (const node of list) {
       node.classList.add('diagram-fallback');
     }
@@ -649,7 +649,7 @@ async function initDiagrams(): Promise<void> {
 
   const drawn = new Set<HTMLElement>();
   let queued = Promise.resolve();
-  const draw = (batch: HTMLElement[]): void => {
+  const draw = (batch: Array<HTMLElement>): void => {
     if (batch.length === 0) {
       return;
     }

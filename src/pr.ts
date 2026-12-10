@@ -85,10 +85,9 @@ const SECTION_ALIASES = {
 type SectionKind = keyof typeof SECTION_ALIASES;
 
 function classify(section: Section): SectionKind | undefined {
-  for (const [kind, aliases] of Object.entries(SECTION_ALIASES) as [
-    SectionKind,
-    readonly string[],
-  ][]) {
+  for (const [kind, aliases] of Object.entries(SECTION_ALIASES) as Array<
+    [SectionKind, ReadonlyArray<string>]
+  >) {
     if (aliases.includes(section.key)) {
       return kind;
     }
@@ -99,19 +98,19 @@ function classify(section: Section): SectionKind | undefined {
 export interface Directives {
   readonly type?: ChangeType;
   readonly stage?: Stage;
-  readonly audience?: readonly Audience[];
-  readonly tags: readonly string[];
+  readonly audience?: ReadonlyArray<Audience>;
+  readonly tags: ReadonlyArray<string>;
   readonly summary?: string;
   readonly title?: string;
   readonly skip: boolean;
-  readonly warnings: readonly string[];
+  readonly warnings: ReadonlyArray<string>;
 }
 
 const CHECKBOX = /^\s*[-*+]\s+\[([ xX])\]\s+(.+?)\s*$/;
 const KEY_VALUE = /^\s*(?:[-*+]\s+)?([a-zA-Z]+)\s*:\s*(.*?)\s*$/;
 
 const TYPE_BY_LABEL = new Map<string, ChangeType>([
-  ...CHANGE_TYPES.flatMap((type): [string, ChangeType][] => [
+  ...CHANGE_TYPES.flatMap((type): Array<[string, ChangeType]> => [
     [type, type],
     [CHANGE_TYPE_LABELS[type].toLowerCase(), type],
   ]),
@@ -119,7 +118,7 @@ const TYPE_BY_LABEL = new Map<string, ChangeType>([
   ['bug', 'fix'],
 ]);
 const AUDIENCE_BY_LABEL = new Map<string, Audience>([
-  ...AUDIENCES.flatMap((audience): [string, Audience][] => [
+  ...AUDIENCES.flatMap((audience): Array<[string, Audience]> => [
     [audience, audience],
     [AUDIENCE_LABELS[audience].toLowerCase(), audience],
   ]),
@@ -141,11 +140,11 @@ const STAGE_BY_LABEL = new Map<string, Stage>(
 );
 
 export function parseDirectives(section: string): Directives {
-  const warnings: string[] = [];
-  const tags: string[] = [];
+  const warnings: Array<string> = [];
+  const tags: Array<string> = [];
   let type: ChangeType | undefined;
   let stage: Stage | undefined;
-  let audience: Audience[] | undefined;
+  let audience: Array<Audience> | undefined;
   let summary: string | undefined;
   let title: string | undefined;
   let skip = false;
@@ -203,7 +202,7 @@ export function parseDirectives(section: string): Directives {
         break;
       }
       case 'audience': {
-        const found: Audience[] = [];
+        const found: Array<Audience> = [];
         for (const part of value.split(/\s*,\s*/).filter(Boolean)) {
           const match = AUDIENCE_BY_LABEL.get(part.toLowerCase());
           if (match) {
@@ -244,7 +243,7 @@ export function parseDirectives(section: string): Directives {
   };
 }
 
-function splitTags(value: string): string[] {
+function splitTags(value: string): Array<string> {
   return value
     .split(/[,\s]+/)
     .map((raw) => slugify(raw.replace(/^#/, '')).slice(0, 40))
@@ -316,7 +315,7 @@ function tidyTitle(raw: string): string {
   return truncate(text.charAt(0).toUpperCase() + text.slice(1), 160);
 }
 
-const VERB_TRAITS: readonly (readonly [RegExp, Trait])[] = [
+const VERB_TRAITS: ReadonlyArray<readonly [RegExp, Trait]> = [
   [/^(fix|fixes|fixed|repair|repairs|correct|corrects|resolve|resolves)\b/i, { type: 'fix' }],
   [
     /^(add|adds|added|introduce|introduces|support|supports|enable|enables|launch|launches)\b/i,
@@ -356,11 +355,11 @@ const INTERNAL_FILES = picomatch(
   { dot: true },
 );
 
-export function isInternalOnly(files: readonly { path: string }[]): boolean {
+export function isInternalOnly(files: ReadonlyArray<{ path: string }>): boolean {
   return files.length > 0 && files.every((file) => INTERNAL_FILES(file.path));
 }
 
-const TYPE_PRIORITY: readonly ChangeType[] = [
+const TYPE_PRIORITY: ReadonlyArray<ChangeType> = [
   'breaking',
   'security',
   'deprecation',
@@ -370,9 +369,9 @@ const TYPE_PRIORITY: readonly ChangeType[] = [
 ];
 
 export function tagsFromLabels(
-  labels: readonly string[],
+  labels: ReadonlyArray<string>,
   mapping: Readonly<Record<string, string>>,
-): string[] {
+): Array<string> {
   const lookup = new Map(Object.entries(mapping).map(([k, v]) => [k.toLowerCase(), v]));
   return labels
     .map((label) => lookup.get(label.toLowerCase().replace(/^(type|kind)\s*[:/]\s*/, '')))
@@ -380,7 +379,7 @@ export function tagsFromLabels(
 }
 
 export function typeFromLabels(
-  labels: readonly string[],
+  labels: ReadonlyArray<string>,
   mapping: Readonly<Record<string, ChangeType>>,
 ): ChangeType | undefined {
   const lookup = new Map(Object.entries(mapping).map(([k, v]) => [k.toLowerCase(), v]));
@@ -394,9 +393,9 @@ export const OTHER_AREA = 'Other';
 const MAX_AREAS = 8;
 
 export function computeFootprint(
-  files: readonly { path: string; additions: number; deletions: number }[],
-  areas: readonly Pick<AreaConfig, 'name' | 'match'>[],
-): FootprintArea[] {
+  files: ReadonlyArray<{ path: string; additions: number; deletions: number }>,
+  areas: ReadonlyArray<Pick<AreaConfig, 'name' | 'match'>>,
+): Array<FootprintArea> {
   const matchers = areas.map((area) => ({
     name: area.name,
     test: picomatch(area.match, { dot: true }),
@@ -460,7 +459,7 @@ export interface DraftEntry {
   readonly filename: string;
   readonly data: Frontmatter;
   readonly body: string;
-  readonly warnings: readonly string[];
+  readonly warnings: ReadonlyArray<string>;
 }
 
 export type Conversion =
@@ -493,7 +492,7 @@ export function pullRequestToEntry(
   }
 
   const { preamble, sections } = splitSections(stripFooters(stripComments(pr.body)));
-  const byKind = new Map<SectionKind, Section[]>();
+  const byKind = new Map<SectionKind, Array<Section>>();
   for (const section of sections) {
     const kind = classify(section);
     if (kind) {
@@ -543,7 +542,7 @@ export function pullRequestToEntry(
     warnings.push('Add an "## Intent" section that explains why this change exists.');
   }
 
-  const visuals: Visual[] = (byKind.get('visuals') ?? []).flatMap((section) =>
+  const visuals: Array<Visual> = (byKind.get('visuals') ?? []).flatMap((section) =>
     parseVisuals(section.content),
   );
 
@@ -559,7 +558,7 @@ export function pullRequestToEntry(
     280,
   );
 
-  const bodyParts: string[] = [];
+  const bodyParts: Array<string> = [];
   if (intent.trim()) {
     bodyParts.push(`## Intent\n\n${intent.trim()}`);
   }

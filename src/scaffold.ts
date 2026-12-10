@@ -8,7 +8,7 @@ import { describeIssues } from './errors.js';
 
 const TEMPLATE_ROOT = new URL('../templates/', import.meta.url);
 
-const SCAFFOLD: readonly { readonly from: string; readonly to: string }[] = [
+const SCAFFOLD: ReadonlyArray<{ readonly from: string; readonly to: string }> = [
   { from: 'shiplog.config.json', to: 'shiplog.config.json' },
   { from: 'pull_request_template.md', to: '.github/pull_request_template.md' },
   { from: 'workflows/shiplog.yml', to: '.github/workflows/shiplog.yml' },
@@ -29,8 +29,8 @@ async function exists(file: string): Promise<boolean> {
   }
 }
 
-export async function init(root: string, force = false): Promise<ScaffoldResult[]> {
-  const results: ScaffoldResult[] = [];
+export async function init(root: string, force = false): Promise<Array<ScaffoldResult>> {
+  const results: Array<ScaffoldResult> = [];
   for (const { from, to } of SCAFFOLD) {
     const target = path.join(root, to);
     const present = await exists(target);

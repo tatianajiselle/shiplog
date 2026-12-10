@@ -63,7 +63,7 @@ describe('ingestPullRequest', () => {
 
 describe('github', () => {
   it('requests the fields it needs and parses the result', async () => {
-    const calls: (readonly string[])[] = [];
+    const calls: Array<ReadonlyArray<string>> = [];
     const runner: Runner = (args) => {
       calls.push(args);
       return Promise.resolve(

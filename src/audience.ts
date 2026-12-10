@@ -1,14 +1,14 @@
 import type { Config } from './config.js';
 import { AUDIENCES, type Audience, type Entry } from './schema.js';
 
-export function audiencesEnabled(config: Config, entries: readonly Entry[]): boolean {
+export function audiencesEnabled(config: Config, entries: ReadonlyArray<Entry>): boolean {
   return (
     config.areas.some((area) => area.audience.length > 0) ||
     entries.some((entry) => entry.data.audience !== undefined)
   );
 }
 
-export function entryAudiences(entry: Entry, config: Config): Audience[] {
+export function entryAudiences(entry: Entry, config: Config): Array<Audience> {
   const found = new Set<Audience>(entry.data.audience ?? []);
   if (entry.data.audience === undefined) {
     const byArea = new Map(config.areas.map((area) => [area.name, area.audience]));

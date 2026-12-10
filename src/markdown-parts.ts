@@ -20,8 +20,8 @@ export function stripComments(markdown: string): string {
   return markdown.replace(/<!--[\s\S]*?(?:-->|$)/g, '');
 }
 
-export function findImages(text: string): FoundImage[] {
-  const found: FoundImage[] = [];
+export function findImages(text: string): Array<FoundImage> {
+  const found: Array<FoundImage> = [];
   for (const match of text.matchAll(MD_IMAGE)) {
     const [whole, alt = '', src = ''] = match;
     if (isSafeUrl(src)) {
@@ -105,10 +105,10 @@ export interface Section {
   readonly content: string;
 }
 
-export function splitSections(markdown: string): { preamble: string; sections: Section[] } {
+export function splitSections(markdown: string): { preamble: string; sections: Array<Section> } {
   const lines = markdown.split(/\r?\n/);
-  const sections: { heading: string; key: string; lines: string[] }[] = [];
-  const preamble: string[] = [];
+  const sections: Array<{ heading: string; key: string; lines: Array<string> }> = [];
+  const preamble: Array<string> = [];
   let fence: string | undefined;
 
   for (const line of lines) {

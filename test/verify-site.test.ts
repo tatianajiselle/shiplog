@@ -39,7 +39,7 @@ const ENTRIES = [
 const MEDIA = ['media/before.png', 'media/after.png', 'media/chart.png'];
 const ASSETS = SITE_ASSETS;
 
-function render(base: string, url?: string): OutputFile[] {
+function render(base: string, url?: string): Array<OutputFile> {
   return renderSite({
     entries: ENTRIES,
     config: parseConfig({
@@ -57,11 +57,11 @@ function render(base: string, url?: string): OutputFile[] {
   });
 }
 
-function verify(files: OutputFile[], base = '/', url?: string, media = MEDIA): string[] {
+function verify(files: Array<OutputFile>, base = '/', url?: string, media = MEDIA): Array<string> {
   return verifySite(files, { base, url, extraPaths: [...ASSETS, ...media] });
 }
 
-function doctor(files: OutputFile[], path: string, edit: (content: string) => string) {
+function doctor(files: Array<OutputFile>, path: string, edit: (content: string) => string) {
   return files.map((file) =>
     file.path === path ? { ...file, content: edit(file.content) } : file,
   );
@@ -128,7 +128,7 @@ describe('verifySite', () => {
     expect(verify(broken)[0]).toMatch(/^changelog\.json: invalid JSON/);
 
     const invalid = doctor(render('/'), 'changelog.json', (content) => {
-      const data = JSON.parse(content) as { version: number; entries: { type: string }[] };
+      const data = JSON.parse(content) as { version: number; entries: Array<{ type: string }> };
       data.version = 2;
       if (data.entries[0]) {
         data.entries[0].type = 'chore';

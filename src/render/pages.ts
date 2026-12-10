@@ -235,7 +235,7 @@ interface Facet {
   readonly color?: string;
 }
 
-function typeFacets(entries: readonly Entry[]): Facet[] {
+function typeFacets(entries: ReadonlyArray<Entry>): Array<Facet> {
   const counts = new Map<ChangeType, number>();
   for (const entry of entries) {
     counts.set(entry.data.type, (counts.get(entry.data.type) ?? 0) + 1);
@@ -247,7 +247,7 @@ function typeFacets(entries: readonly Entry[]): Facet[] {
   }));
 }
 
-function areaFacets(ctx: RenderContext, entries: readonly Entry[]): Facet[] {
+function areaFacets(ctx: RenderContext, entries: ReadonlyArray<Entry>): Array<Facet> {
   const counts = new Map<string, number>();
   for (const entry of entries) {
     for (const area of entry.data.footprint) {
@@ -269,7 +269,7 @@ function areaFacets(ctx: RenderContext, entries: readonly Entry[]): Facet[] {
     }));
 }
 
-function audienceFacets(ctx: RenderContext, entries: readonly Entry[]): Facet[] {
+function audienceFacets(ctx: RenderContext, entries: ReadonlyArray<Entry>): Array<Facet> {
   if (!ctx.views.audiences) {
     return [];
   }
@@ -290,7 +290,7 @@ const FACET_VISIBLE = 8;
 
 const DATE_PRESETS = [7, 30, 90] as const;
 
-function dateGroup(entries: readonly Entry[]): SafeHtml {
+function dateGroup(entries: ReadonlyArray<Entry>): SafeHtml {
   const newest = entries[0]?.data.date;
   const oldest = entries.at(-1)?.data.date;
   if (!newest || !oldest || newest === oldest) {
@@ -332,7 +332,7 @@ function dateGroup(entries: readonly Entry[]): SafeHtml {
 function facetGroup(
   name: 'type' | 'area' | 'audience',
   label: string,
-  facets: readonly Facet[],
+  facets: ReadonlyArray<Facet>,
   total: number,
 ): SafeHtml {
   if (facets.length === 0 || facets.every((facet) => facet.count >= total)) {
@@ -384,11 +384,11 @@ const ICON_CHEVRON = raw(
 
 function sidebar(
   ctx: RenderContext,
-  entries: readonly Entry[],
+  entries: ReadonlyArray<Entry>,
   intro: SafeHtml,
   current?: Group,
 ): SafeHtml {
-  const without = (kind: GroupKind, facets: Facet[]): Facet[] =>
+  const without = (kind: GroupKind, facets: Array<Facet>): Array<Facet> =>
     current?.kind === kind ? facets.filter((facet) => facet.value !== current.key) : facets;
   const groups = [
     dateGroup(entries),
@@ -467,8 +467,8 @@ const VIEW_LABELS: Record<View, string> = {
   audience: 'Audiences',
 };
 
-function availableViews(ctx: RenderContext): View[] {
-  const views: View[] = ['timeline'];
+function availableViews(ctx: RenderContext): Array<View> {
+  const views: Array<View> = ['timeline'];
   if (ctx.views.areas) {
     views.push('area');
   }
@@ -483,7 +483,7 @@ function fitWord(text: string, extra = 0): string {
   return `--fit-chars: ${String(longest + extra)}`;
 }
 
-function sticker(entries: readonly Entry[], scope?: string): SafeHtml {
+function sticker(entries: ReadonlyArray<Entry>, scope?: string): SafeHtml {
   const oldest = entries.at(-1);
   if (!oldest) {
     return raw('');
@@ -517,7 +517,7 @@ function viewNav(ctx: RenderContext, current: View): SafeHtml {
   </nav>`;
 }
 
-function heroStats(entries: readonly Entry[]): SafeHtml {
+function heroStats(entries: ReadonlyArray<Entry>): SafeHtml {
   const latest = entries[0];
   if (!latest) {
     return raw('');
@@ -533,7 +533,7 @@ function heroStats(entries: readonly Entry[]): SafeHtml {
 
 function feedSection(
   ctx: RenderContext,
-  entries: readonly Entry[],
+  entries: ReadonlyArray<Entry>,
   intro: SafeHtml,
   current?: Group,
 ): SafeHtml {
@@ -575,7 +575,7 @@ function feedSection(
   </div>`;
 }
 
-export function indexPage(ctx: RenderContext, entries: readonly Entry[]): string {
+export function indexPage(ctx: RenderContext, entries: ReadonlyArray<Entry>): string {
   const intro = html`${sticker(entries)}
     <h1 class="display" style="${fitWord(ctx.config.title)}">${ctx.config.title}</h1>
     ${ctx.config.description ? html`<p class="lede">${ctx.config.description}</p>` : ''}
@@ -635,7 +635,7 @@ const OVERVIEW_COPY: Record<GroupKind, { title: string; lede: string }> = {
 
 const RECENT_PER_GROUP = 4;
 
-function typeMix(entries: readonly Entry[]): SafeHtml {
+function typeMix(entries: ReadonlyArray<Entry>): SafeHtml {
   const counts = CHANGE_TYPES.map(
     (type) => [type, entries.filter((entry) => entry.data.type === type).length] as const,
   ).filter(([, count]) => count > 0);
@@ -738,8 +738,8 @@ function groupCard(ctx: RenderContext, group: Group): SafeHtml {
 export function overviewPage(
   ctx: RenderContext,
   kind: GroupKind,
-  groups: readonly Group[],
-  entries: readonly Entry[],
+  groups: ReadonlyArray<Group>,
+  entries: ReadonlyArray<Entry>,
 ): string {
   const copy = OVERVIEW_COPY[kind];
   const body = html`<main id="main">

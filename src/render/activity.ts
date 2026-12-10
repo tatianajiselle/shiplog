@@ -20,10 +20,10 @@ export interface WeekBucket {
 }
 
 export function weeklyActivity(
-  entries: readonly Entry[],
+  entries: ReadonlyArray<Entry>,
   end: string,
   weeks = ACTIVITY_WEEKS,
-): WeekBucket[] {
+): Array<WeekBucket> {
   const last = dayNumber(end);
   const counts = new Array<number>(weeks).fill(0);
   for (const entry of entries) {
@@ -39,7 +39,7 @@ export function weeklyActivity(
 }
 
 export function activityChart(
-  buckets: readonly WeekBucket[],
+  buckets: ReadonlyArray<WeekBucket>,
   options: { color?: string; size?: 'small' | 'large' } = {},
 ): SafeHtml {
   const size = options.size ?? 'small';

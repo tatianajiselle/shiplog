@@ -162,7 +162,7 @@ async function readPullRequest(
 }
 
 async function readStdin(): Promise<string> {
-  const chunks: Buffer[] = [];
+  const chunks: Array<Buffer> = [];
   for await (const chunk of process.stdin) {
     chunks.push(chunk as Buffer);
   }
@@ -211,7 +211,7 @@ function previewMarkdown(pr: GhPullRequest, config: Config): { text: string; war
   return { text: lines.join('\n'), warnings: entry.warnings.length };
 }
 
-async function run(argv: readonly string[]): Promise<number> {
+async function run(argv: ReadonlyArray<string>): Promise<number> {
   const [first, ...rest] = argv;
   if (first === '--version' || first === '-v') {
     process.stdout.write(`${VERSION}\n`);
@@ -230,7 +230,7 @@ async function run(argv: readonly string[]): Promise<number> {
     options: { ...GLOBAL_OPTIONS, ...COMMAND_OPTIONS[first] },
     allowPositionals: first === 'new',
     strict: true,
-  }) as { values: Record<string, string | boolean | undefined>; positionals: string[] };
+  }) as { values: Record<string, string | boolean | undefined>; positionals: Array<string> };
 
   if (values.help) {
     process.stdout.write(`${COMMAND_HELP[first] ?? HELP}\n`);
@@ -411,10 +411,10 @@ async function run(argv: readonly string[]): Promise<number> {
 }
 
 async function mapLimit<T, R>(
-  items: readonly T[],
+  items: ReadonlyArray<T>,
   limit: number,
   fn: (item: T) => Promise<R>,
-): Promise<R[]> {
+): Promise<Array<R>> {
   const results = new Array<R>(items.length);
   let next = 0;
   const worker = async () => {

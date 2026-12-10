@@ -92,7 +92,7 @@ export interface FootprintTotals {
   readonly deletions: number;
 }
 
-export function footprintTotals(footprint: readonly FootprintArea[]): FootprintTotals {
+export function footprintTotals(footprint: ReadonlyArray<FootprintArea>): FootprintTotals {
   return footprint.reduce(
     (sum, area) => ({
       files: sum.files + area.files,
@@ -103,11 +103,11 @@ export function footprintTotals(footprint: readonly FootprintArea[]): FootprintT
   );
 }
 
-function sortedFootprint(footprint: readonly FootprintArea[]): FootprintArea[] {
+function sortedFootprint(footprint: ReadonlyArray<FootprintArea>): Array<FootprintArea> {
   return [...footprint].sort((a, b) => churn(b) - churn(a) || a.area.localeCompare(b.area));
 }
 
-function footprintLabel(footprint: readonly FootprintArea[]): string {
+function footprintLabel(footprint: ReadonlyArray<FootprintArea>): string {
   const totals = footprintTotals(footprint);
   return `Change footprint: ${plural(footprint.length, 'area')}, ${plural(totals.files, 'file')}, ${formatNumber(totals.additions)} additions, ${formatNumber(totals.deletions)} deletions`;
 }
@@ -119,7 +119,10 @@ function delta(additions: number, deletions: number): SafeHtml {
   >`;
 }
 
-export function footprintBar(ctx: RenderContext, footprint: readonly FootprintArea[]): SafeHtml {
+export function footprintBar(
+  ctx: RenderContext,
+  footprint: ReadonlyArray<FootprintArea>,
+): SafeHtml {
   const areas = sortedFootprint(footprint);
   const total = areas.reduce((sum, area) => sum + churn(area), 0);
   const segments = areas.map((area) => {
@@ -138,7 +141,7 @@ export function footprintBar(ctx: RenderContext, footprint: readonly FootprintAr
 
 export function footprintCompact(
   ctx: RenderContext,
-  footprint: readonly FootprintArea[],
+  footprint: ReadonlyArray<FootprintArea>,
 ): SafeHtml {
   if (footprint.length === 0) {
     return raw('');
@@ -169,7 +172,10 @@ export function footprintCompact(
     </div>`;
 }
 
-export function footprintDetail(ctx: RenderContext, footprint: readonly FootprintArea[]): SafeHtml {
+export function footprintDetail(
+  ctx: RenderContext,
+  footprint: ReadonlyArray<FootprintArea>,
+): SafeHtml {
   if (footprint.length === 0) {
     return raw('');
   }
@@ -391,7 +397,7 @@ export function factList(ctx: RenderContext, entry: Entry): SafeHtml {
     data.commit && ctx.config.repo
       ? `https://github.com/${ctx.config.repo}/commit/${data.commit}`
       : undefined;
-  const facts: { label: string; value: SafeHtml }[] = [
+  const facts: Array<{ label: string; value: SafeHtml }> = [
     {
       label: 'Shipped',
       value: html`<time datetime="${data.date}">${formatDay(data.date)}</time>`,

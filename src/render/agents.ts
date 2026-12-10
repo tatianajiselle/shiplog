@@ -141,7 +141,7 @@ function apiVisual(visual: Visual, base: string): ApiVisual {
   return { kind: 'image', src: resolveAsset(visual.src, base), ...notes };
 }
 
-function byChurn(footprint: readonly FootprintArea[]): FootprintArea[] {
+function byChurn(footprint: ReadonlyArray<FootprintArea>): Array<FootprintArea> {
   return [...footprint].sort(
     (a, b) =>
       b.additions + b.deletions - (a.additions + a.deletions) || a.area.localeCompare(b.area),
@@ -180,13 +180,13 @@ export function apiEntry(ctx: RenderContext, entry: Entry): ApiEntry {
 }
 
 export interface AgentGroups {
-  readonly areas: readonly Group[];
-  readonly audiences: readonly Group[];
+  readonly areas: ReadonlyArray<Group>;
+  readonly audiences: ReadonlyArray<Group>;
 }
 
 export function changelogApi(
   ctx: RenderContext,
-  entries: readonly Entry[],
+  entries: ReadonlyArray<Entry>,
   groups: AgentGroups,
 ): ChangelogApi {
   const { config } = ctx;
@@ -230,7 +230,7 @@ export function changelogSchemaFile(ctx: RenderContext): string {
 
 export function changelogJsonFile(
   ctx: RenderContext,
-  entries: readonly Entry[],
+  entries: ReadonlyArray<Entry>,
   groups: AgentGroups,
 ): string {
   return `${JSON.stringify(changelogApi(ctx, entries, groups), null, 2)}\n`;
@@ -251,12 +251,12 @@ function visualMarkdown(visual: ApiVisual): string {
   }
 }
 
-function factLines(ctx: RenderContext, item: ApiEntry): string[] {
+function factLines(ctx: RenderContext, item: ApiEntry): Array<string> {
   const areas = item.footprint.map(
     (area) =>
       `${area.area} (${plural(area.files, 'file')}, +${formatNumber(area.additions)} −${formatNumber(area.deletions)})`,
   );
-  const facts: [string, string | undefined][] = [
+  const facts: Array<[string, string | undefined]> = [
     ['Date', item.date],
     ['Type', item.typeLabel],
     ['Stage', item.stage ? STAGE_LABELS[item.stage] : undefined],
@@ -294,7 +294,7 @@ function entryLine(ctx: RenderContext, entry: Entry): string {
   return `- [${linkText(data.title)}](${publicUrl(ctx, entryMarkdownPath(entry))}): ${data.date} · ${CHANGE_TYPE_LABELS[data.type]} · ${oneLine(data.summary)}`;
 }
 
-function intro(ctx: RenderContext, entries: readonly Entry[]): string {
+function intro(ctx: RenderContext, entries: ReadonlyArray<Entry>): string {
   const { config } = ctx;
   const description = config.description || `Changelog for ${config.title}.`;
   const span =
@@ -306,7 +306,7 @@ function intro(ctx: RenderContext, entries: readonly Entry[]): string {
 
 export function llmsTxt(
   ctx: RenderContext,
-  entries: readonly Entry[],
+  entries: ReadonlyArray<Entry>,
   groups: AgentGroups,
 ): string {
   const types = CHANGE_TYPES.map((type) => CHANGE_TYPE_LABELS[type]).join(', ');
@@ -346,7 +346,7 @@ export function llmsTxt(
   return `${sections.join('\n\n')}\n`;
 }
 
-function groupSection(ctx: RenderContext, heading: string, groups: readonly Group[]): string {
+function groupSection(ctx: RenderContext, heading: string, groups: ReadonlyArray<Group>): string {
   return [
     heading,
     '',
@@ -357,6 +357,6 @@ function groupSection(ctx: RenderContext, heading: string, groups: readonly Grou
   ].join('\n');
 }
 
-export function llmsFullTxt(ctx: RenderContext, entries: readonly Entry[]): string {
+export function llmsFullTxt(ctx: RenderContext, entries: ReadonlyArray<Entry>): string {
   return `${[intro(ctx, entries), ...entries.map((entry) => entryMarkdown(ctx, entry, 2).trim())].join('\n\n---\n\n')}\n`;
 }

@@ -6,7 +6,7 @@ import { GH_PR_FIELDS, parsePullRequest, type GhPullRequest } from './pr.js';
 const run = promisify(execFile);
 const MAX_BUFFER = 64 * 1024 * 1024;
 
-export type Runner = (args: readonly string[]) => Promise<string>;
+export type Runner = (args: ReadonlyArray<string>) => Promise<string>;
 
 export const ghRunner: Runner = async (args) => {
   try {
@@ -26,7 +26,7 @@ export const ghRunner: Runner = async (args) => {
   }
 };
 
-function repoArgs(repo: string | undefined): string[] {
+function repoArgs(repo: string | undefined): Array<string> {
   return repo ? ['--repo', repo] : [];
 }
 
@@ -49,7 +49,7 @@ export async function fetchPullRequest(
 export async function listMergedPullRequests(
   options: { limit: number; base: string; repo?: string | undefined },
   runner: Runner = ghRunner,
-): Promise<number[]> {
+): Promise<Array<number>> {
   const stdout = await runner([
     'pr',
     'list',

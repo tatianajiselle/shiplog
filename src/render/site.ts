@@ -22,7 +22,7 @@ import { buildAreaColors } from './palette.js';
 export { resolveAsset } from './assets.js';
 
 export interface RenderInput {
-  entries: readonly Entry[];
+  entries: ReadonlyArray<Entry>;
   config: Config;
   base: string;
   url?: string | undefined;
@@ -35,7 +35,7 @@ export interface OutputFile {
   content: string;
 }
 
-export function renderSite(input: RenderInput): OutputFile[] {
+export function renderSite(input: RenderInput): Array<OutputFile> {
   const url = input.url?.replace(/\/+$/, '');
   const slugs = areaSlugs(
     input.entries.flatMap((entry) => entry.data.footprint.map((a) => a.area)),
@@ -61,7 +61,7 @@ export function renderSite(input: RenderInput): OutputFile[] {
   };
   const { entries } = input;
 
-  const files: OutputFile[] = [
+  const files: Array<OutputFile> = [
     { path: 'index.html', content: indexPage(ctx, entries) },
     { path: '404.html', content: notFoundPage(ctx) },
     { path: 'assets/favicon.svg', content: favicon(input.config.accent) },

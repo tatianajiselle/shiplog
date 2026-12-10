@@ -30,7 +30,7 @@ const CONFIG = {
   ],
 };
 
-function render(entries: Entry[], options: { base?: string; url?: string } = {}) {
+function render(entries: Array<Entry>, options: { base?: string; url?: string } = {}) {
   const files = renderSite({
     entries,
     config: parseConfig(CONFIG),

@@ -54,7 +54,7 @@ export async function readBundledAssets(): Promise<SiteAssets> {
   return { css, js };
 }
 
-async function prepareOutDir(out: string, protectedDirs: readonly string[]): Promise<void> {
+async function prepareOutDir(out: string, protectedDirs: ReadonlyArray<string>): Promise<void> {
   const forbidden = new Set([path.parse(out).root, os.homedir(), process.cwd()]);
   if (forbidden.has(out)) {
     throw new ShiplogError(`Refusing to build into ${out}`);
@@ -65,7 +65,7 @@ async function prepareOutDir(out: string, protectedDirs: readonly string[]): Pro
     }
   }
 
-  let names: string[] = [];
+  let names: Array<string> = [];
   try {
     if (!(await stat(out)).isDirectory()) {
       throw new ShiplogError(`${out} is not a directory`);
@@ -91,7 +91,7 @@ export interface RenderedProject {
   readonly base: string;
   readonly url: string | undefined;
   readonly entries: number;
-  readonly files: OutputFile[];
+  readonly files: Array<OutputFile>;
 }
 
 export async function renderProject(
@@ -176,11 +176,11 @@ export const SITE_ASSETS = [
   ...FONT_FILES.map((file) => `assets/fonts/${file}`),
 ] as const;
 
-export async function listMedia(entriesDir: string): Promise<string[]> {
+export async function listMedia(entriesDir: string): Promise<Array<string>> {
   const root = path.join(entriesDir, 'media');
-  const found: string[] = [];
+  const found: Array<string> = [];
   const walk = async (dir: string): Promise<void> => {
-    let names: Dirent[];
+    let names: Array<Dirent>;
     try {
       names = await readdir(dir, { withFileTypes: true });
     } catch (error) {

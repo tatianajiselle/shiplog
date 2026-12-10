@@ -6,7 +6,7 @@ export interface SafeHtml {
 }
 
 export type HtmlValue =
-  SafeHtml | string | number | boolean | null | undefined | readonly HtmlValue[];
+  SafeHtml | string | number | boolean | null | undefined | ReadonlyArray<HtmlValue>;
 
 const ESCAPES: Record<string, string> = {
   '&': '&amp;',
@@ -45,7 +45,7 @@ function serialize(value: HtmlValue): string {
   return value.map(serialize).join('');
 }
 
-export function html(strings: TemplateStringsArray, ...values: HtmlValue[]): SafeHtml {
+export function html(strings: TemplateStringsArray, ...values: Array<HtmlValue>): SafeHtml {
   let out = strings[0] ?? '';
   for (let i = 0; i < values.length; i++) {
     out += serialize(values[i]) + (strings[i + 1] ?? '');
@@ -53,13 +53,13 @@ export function html(strings: TemplateStringsArray, ...values: HtmlValue[]): Saf
   return raw(out);
 }
 
-export function join(parts: readonly HtmlValue[], separator: HtmlValue = ''): SafeHtml {
+export function join(parts: ReadonlyArray<HtmlValue>, separator: HtmlValue = ''): SafeHtml {
   const rendered = parts.map(serialize).filter((part) => part.length > 0);
   return raw(rendered.join(serialize(separator)));
 }
 
 export function attrs(map: Record<string, string | number | boolean | null | undefined>): SafeHtml {
-  const out: string[] = [];
+  const out: Array<string> = [];
   for (const [name, value] of Object.entries(map)) {
     if (value === null || value === undefined || value === false) {
       continue;
