@@ -19,10 +19,15 @@ export default defineConfig({
         'unicorn/consistent-function-scoping': 'off',
       },
     },
+    {
+      files: ['src/client/**'],
+      rules: {
+        'unicorn/prefer-top-level-await': 'off',
+      },
+    },
   ],
   rules: {
     'typescript/restrict-template-expressions': ['error', { allowNumber: true }],
-    'unicorn/prefer-top-level-await': 'off',
     'unicorn/prefer-string-raw': 'off',
     'unicorn/prefer-set-has': 'off',
     'unicorn/no-typeof-undefined': 'off',

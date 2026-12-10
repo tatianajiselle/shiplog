@@ -437,29 +437,28 @@ async function mapLimit<T, R>(
   return results;
 }
 
-run(process.argv.slice(2)).then(
-  (code) => {
-    process.exitCode = code;
-  },
-  (error: unknown) => {
-    if (error instanceof ShiplogError) {
-      process.stderr.write(`${red('error')} ${error.format()}\n`);
-      process.exitCode = error instanceof UsageError ? 2 : 1;
-      return;
-    }
-    if (
-      error instanceof Error &&
-      'code' in error &&
-      typeof error.code === 'string' &&
-      error.code.startsWith('ERR_PARSE_ARGS')
-    ) {
-      process.stderr.write(`${red('error')} ${error.message}\n`);
-      process.exitCode = 2;
-      return;
-    }
-    process.stderr.write(
-      `${red('error')} ${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`,
-    );
-    process.exitCode = 1;
-  },
-);
+function report(error: unknown): number {
+  if (error instanceof ShiplogError) {
+    process.stderr.write(`${red('error')} ${error.format()}\n`);
+    return error instanceof UsageError ? 2 : 1;
+  }
+  if (
+    error instanceof Error &&
+    'code' in error &&
+    typeof error.code === 'string' &&
+    error.code.startsWith('ERR_PARSE_ARGS')
+  ) {
+    process.stderr.write(`${red('error')} ${error.message}\n`);
+    return 2;
+  }
+  process.stderr.write(
+    `${red('error')} ${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`,
+  );
+  return 1;
+}
+
+try {
+  process.exitCode = await run(process.argv.slice(2));
+} catch (error: unknown) {
+  process.exitCode = report(error);
+}
