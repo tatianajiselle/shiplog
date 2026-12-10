@@ -230,10 +230,13 @@ function readDate(params: URLSearchParams, key: string): string {
   return ISO_DATE.test(value) ? value : '';
 }
 
+function pad(value: number): string {
+  return String(value).padStart(2, '0');
+}
+
 function daysAgo(days: number): string {
   const date = new Date();
   date.setDate(date.getDate() - (days - 1));
-  const pad = (value: number): string => String(value).padStart(2, '0');
   return `${String(date.getFullYear())}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
@@ -574,17 +577,18 @@ function isDiagramModule(value: unknown): value is { default: DiagramRenderer } 
   );
 }
 
+function probe(name: string): string {
+  const el = document.createElement('span');
+  el.style.color = `var(${name})`;
+  document.body.append(el);
+  const value = getComputedStyle(el).color;
+  el.remove();
+  return value;
+}
+
 function diagramTheme(): Record<string, unknown> {
   const style = getComputedStyle(document.body);
   const token = (name: string): string => style.getPropertyValue(name).trim();
-  const probe = (name: string): string => {
-    const el = document.createElement('span');
-    el.style.color = `var(${name})`;
-    document.body.append(el);
-    const value = getComputedStyle(el).color;
-    el.remove();
-    return value;
-  };
   return {
     startOnLoad: false,
     securityLevel: 'strict',
@@ -632,16 +636,17 @@ function fitDiagramPair(pair: HTMLElement): void {
   pair.classList.toggle('diagram-pair-stacked', needed > pair.clientWidth);
 }
 
+function fallback(list: ReadonlyArray<HTMLElement>): void {
+  for (const node of list) {
+    node.classList.add('diagram-fallback');
+  }
+}
+
 async function initDiagrams(): Promise<void> {
   const nodes = [...document.querySelectorAll<HTMLElement>('pre.diagram')];
   const script = document
     .querySelector<HTMLMetaElement>('meta[name="shiplog-diagrams"]')
     ?.content.trim();
-  const fallback = (list: ReadonlyArray<HTMLElement>): void => {
-    for (const node of list) {
-      node.classList.add('diagram-fallback');
-    }
-  };
   if (nodes.length === 0) {
     return;
   }

@@ -16,12 +16,12 @@ export default defineConfig({
       files: ['test/**'],
       rules: {
         'typescript/no-unsafe-type-assertion': 'off',
+        'unicorn/consistent-function-scoping': 'off',
       },
     },
   ],
   rules: {
     'typescript/restrict-template-expressions': ['error', { allowNumber: true }],
-    'unicorn/consistent-function-scoping': 'off',
     'quality/no-array-filter-map': 'off',
     'unicorn/prefer-number-properties': 'off',
     'unicorn/prefer-top-level-await': 'off',
