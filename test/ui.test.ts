@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { parseConfig } from '../src/config.js';
 import { activityChart, weeklyActivity } from '../src/render/activity.js';
 import { renderSite } from '../src/render/site.js';
-import { frontmatterSchema, type Entry, type FrontmatterInput } from '../src/schema.js';
+import { frontmatterSchema } from '../src/schema.js';
+import type { Entry, FrontmatterInput } from '../src/schema.js';
 
 function entry(slug: string, data: Partial<FrontmatterInput> = {}): Entry {
   return {

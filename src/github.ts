@@ -1,7 +1,8 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { ShiplogError } from './errors.js';
-import { GH_PR_FIELDS, parsePullRequest, type GhPullRequest } from './pr.js';
+import { GH_PR_FIELDS, parsePullRequest } from './pr.js';
+import type { GhPullRequest } from './pr.js';
 
 const run = promisify(execFile);
 const MAX_BUFFER = 64 * 1024 * 1024;

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { parseConfig } from '../src/config.js';
-import { renderSite, type OutputFile } from '../src/render/site.js';
-import { frontmatterSchema, type Entry, type FrontmatterInput } from '../src/schema.js';
+import { renderSite } from '../src/render/site.js';
+import type { OutputFile } from '../src/render/site.js';
+import { frontmatterSchema } from '../src/schema.js';
+import type { Entry, FrontmatterInput } from '../src/schema.js';
 import { SITE_ASSETS } from '../src/build.js';
 import { verifySite } from '../src/verify-site.js';
 

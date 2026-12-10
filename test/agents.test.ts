@@ -3,7 +3,8 @@ import { changelogApiSchema } from '../src/api.js';
 import { parseConfig } from '../src/config.js';
 import { rebaseMarkdown, shiftHeadings } from '../src/render/agents.js';
 import { renderSite } from '../src/render/site.js';
-import { frontmatterSchema, type Entry, type FrontmatterInput } from '../src/schema.js';
+import { frontmatterSchema } from '../src/schema.js';
+import type { Entry, FrontmatterInput } from '../src/schema.js';
 
 function entry(slug: string, data: Partial<FrontmatterInput> = {}, body = ''): Entry {
   return {

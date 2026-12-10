@@ -1,4 +1,5 @@
-import { findImages, removeImages, toPlainText, type FoundImage } from './markdown-parts.js';
+import { findImages, removeImages, toPlainText } from './markdown-parts.js';
+import type { FoundImage } from './markdown-parts.js';
 import type { Visual } from './schema.js';
 
 const TABLE_ROW = /^\s*\|.*\|\s*$/;

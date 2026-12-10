@@ -6,19 +6,22 @@ import {
   isCompare,
   isDiagram,
   STAGE_LABELS,
-  type ChangeType,
-  type CompareVisual,
-  type DiagramVisual,
-  type Entry,
-  type FootprintArea,
-  type ImageVisual,
-  type Stage,
-  type Visual,
+} from '../schema.js';
+import type {
+  ChangeType,
+  CompareVisual,
+  DiagramVisual,
+  Entry,
+  FootprintArea,
+  ImageVisual,
+  Stage,
+  Visual,
 } from '../schema.js';
 import { resolveAsset } from './assets.js';
 import { diagramSource } from './diagram.js';
 import { formatDay, formatNumber, plural, shortSha } from './format.js';
-import { html, raw, type SafeHtml } from './html.js';
+import { html, raw } from './html.js';
+import type { SafeHtml } from './html.js';
 import { areaColor } from './palette.js';
 
 function signed(sign: '+' | '−', value: number): string {

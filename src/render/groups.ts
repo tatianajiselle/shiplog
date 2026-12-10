@@ -1,6 +1,7 @@
 import { entryAudiences } from '../audience.js';
 import type { Config } from '../config.js';
-import { AUDIENCE_LABELS, AUDIENCES, type Entry } from '../schema.js';
+import { AUDIENCE_LABELS, AUDIENCES } from '../schema.js';
+import type { Entry } from '../schema.js';
 import { slugify } from '../slug.js';
 import { isOtherArea } from './palette.js';
 

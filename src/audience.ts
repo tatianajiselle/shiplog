@@ -1,5 +1,6 @@
 import type { Config } from './config.js';
-import { AUDIENCES, type Audience, type Entry } from './schema.js';
+import { AUDIENCES } from './schema.js';
+import type { Audience, Entry } from './schema.js';
 
 export function audiencesEnabled(config: Config, entries: ReadonlyArray<Entry>): boolean {
   return (

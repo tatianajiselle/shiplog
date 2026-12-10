@@ -8,8 +8,8 @@ import {
   parseTitle,
   pullRequestToEntry,
   typeFromLabels,
-  type Conversion,
 } from '../src/pr.js';
+import type { Conversion } from '../src/pr.js';
 import { ShiplogError } from '../src/errors.js';
 import { config, pr } from './helpers.js';
 

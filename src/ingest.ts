@@ -4,13 +4,8 @@ import type { Config } from './config.js';
 import { ShiplogError } from './errors.js';
 import { listEntryFiles } from './entries.js';
 import { parseFrontmatter, serializeFrontmatter } from './frontmatter.js';
-import {
-  pullRequestToEntry,
-  toSerializable,
-  type ConvertOptions,
-  type DraftEntry,
-  type GhPullRequest,
-} from './pr.js';
+import { pullRequestToEntry, toSerializable } from './pr.js';
+import type { ConvertOptions, DraftEntry, GhPullRequest } from './pr.js';
 
 export type IngestResult =
   | { readonly status: 'created' | 'updated'; readonly file: string; readonly entry: DraftEntry }

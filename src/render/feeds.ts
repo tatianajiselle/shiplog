@@ -1,6 +1,8 @@
-import { CHANGE_TYPE_LABELS, previewImage, type Entry } from '../schema.js';
+import { CHANGE_TYPE_LABELS, previewImage } from '../schema.js';
+import type { Entry } from '../schema.js';
 import { joinUrl, resolveAsset } from './assets.js';
-import { entryPath, type RenderContext } from './components.js';
+import { entryPath } from './components.js';
+import type { RenderContext } from './components.js';
 import { isoTimestamp } from './format.js';
 import { escapeHtml } from './html.js';
 import { renderMarkdown } from './markdown.js';

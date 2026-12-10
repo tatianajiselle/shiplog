@@ -1,10 +1,5 @@
-import {
-  API_VERSION,
-  changelogJsonSchema,
-  type ApiEntry,
-  type ApiVisual,
-  type ChangelogApi,
-} from '../api.js';
+import { API_VERSION, changelogJsonSchema } from '../api.js';
+import type { ApiEntry, ApiVisual, ChangelogApi } from '../api.js';
 import { entryAudiences } from '../audience.js';
 import {
   AUDIENCE_LABELS,
@@ -13,14 +8,14 @@ import {
   isCompare,
   isDiagram,
   STAGE_LABELS,
-  type Entry,
-  type FootprintArea,
-  type Visual,
 } from '../schema.js';
+import type { Entry, FootprintArea, Visual } from '../schema.js';
 import { joinUrl, resolveAsset } from './assets.js';
-import { entryPath, href, type RenderContext } from './components.js';
+import { entryPath, href } from './components.js';
+import type { RenderContext } from './components.js';
 import { formatNumber, plural } from './format.js';
-import { groupPath, type Group } from './groups.js';
+import { groupPath } from './groups.js';
+import type { Group } from './groups.js';
 
 export const LLMS_PATH = 'llms.txt';
 export const LLMS_FULL_PATH = 'llms-full.txt';

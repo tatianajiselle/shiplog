@@ -2,8 +2,10 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach } from 'vitest';
-import { parseConfig, type ConfigInput } from '../src/config.js';
-import { parsePullRequest, type GhPullRequest } from '../src/pr.js';
+import { parseConfig } from '../src/config.js';
+import type { ConfigInput } from '../src/config.js';
+import { parsePullRequest } from '../src/pr.js';
+import type { GhPullRequest } from '../src/pr.js';
 
 const temps: Array<string> = [];
 

@@ -1,14 +1,17 @@
 #!/usr/bin/env node
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { parseArgs, type ParseArgsConfig } from 'node:util';
+import { parseArgs } from 'node:util';
+import type { ParseArgsConfig } from 'node:util';
 import { buildSite, listMedia, renderProject, resolveEntriesDir, SITE_ASSETS } from './build.js';
-import { loadConfig, type Config } from './config.js';
+import { loadConfig } from './config.js';
+import type { Config } from './config.js';
 import { loadEntries } from './entries.js';
 import { ShiplogError } from './errors.js';
 import { fetchPullRequest, listMergedPullRequests } from './github.js';
 import { ingestPullRequest, renderEntryFile } from './ingest.js';
-import { parsePullRequest, pullRequestToEntry, toSerializable, type GhPullRequest } from './pr.js';
+import { parsePullRequest, pullRequestToEntry, toSerializable } from './pr.js';
+import type { GhPullRequest } from './pr.js';
 import { createEntry, init } from './scaffold.js';
 import { serve } from './serve.js';
 import { verifySite } from './verify-site.js';

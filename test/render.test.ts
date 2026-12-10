@@ -3,8 +3,10 @@ import { parseConfig } from '../src/config.js';
 import { joinUrl, resolveAsset } from '../src/render/assets.js';
 import { escapeHtml, html, raw } from '../src/render/html.js';
 import { renderMarkdown } from '../src/render/markdown.js';
-import { renderSite, type OutputFile } from '../src/render/site.js';
-import { frontmatterSchema, type Entry, type FrontmatterInput } from '../src/schema.js';
+import { renderSite } from '../src/render/site.js';
+import type { OutputFile } from '../src/render/site.js';
+import { frontmatterSchema } from '../src/schema.js';
+import type { Entry, FrontmatterInput } from '../src/schema.js';
 
 function entry(slug: string, data: Partial<FrontmatterInput> = {}, body = ''): Entry {
   return {

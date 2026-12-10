@@ -3,7 +3,8 @@ import path from 'node:path';
 import { describeIssues, ShiplogError } from './errors.js';
 import { isNotFound } from './config.js';
 import { parseFrontmatter } from './frontmatter.js';
-import { frontmatterSchema, type Entry } from './schema.js';
+import { frontmatterSchema } from './schema.js';
+import type { Entry } from './schema.js';
 
 const SLUG = /^[a-z0-9][a-z0-9-]*$/;
 const IGNORED = /^(readme|_)/i;

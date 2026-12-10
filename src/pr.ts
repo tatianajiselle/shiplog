@@ -9,8 +9,8 @@ import {
   stripComments,
   toPlainText,
   truncate,
-  type Section,
 } from './markdown-parts.js';
+import type { Section } from './markdown-parts.js';
 import {
   AUDIENCE_LABELS,
   AUDIENCES,
@@ -19,13 +19,8 @@ import {
   frontmatterSchema,
   STAGE_LABELS,
   STAGES,
-  type Audience,
-  type ChangeType,
-  type FootprintArea,
-  type Frontmatter,
-  type Stage,
-  type Visual,
 } from './schema.js';
+import type { Audience, ChangeType, FootprintArea, Frontmatter, Stage, Visual } from './schema.js';
 import { entryFilename, slugify } from './slug.js';
 import { parseVisuals } from './visuals.js';
 

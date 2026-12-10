@@ -3,10 +3,12 @@ import type { Dirent } from 'node:fs';
 import { cp, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { isNotFound, loadConfig, type Config } from './config.js';
+import { isNotFound, loadConfig } from './config.js';
+import type { Config } from './config.js';
 import { loadEntries } from './entries.js';
 import { ShiplogError } from './errors.js';
-import { renderSite, type OutputFile } from './render/site.js';
+import { renderSite } from './render/site.js';
+import type { OutputFile } from './render/site.js';
 import { VERSION } from './version.js';
 
 export const BUILD_MARKER = '.shiplog';

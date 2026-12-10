@@ -2,7 +2,8 @@ import { access, copyFile, mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { ShiplogError } from './errors.js';
 import { serializeFrontmatter } from './frontmatter.js';
-import { CHANGE_TYPES, STAGES, frontmatterSchema, type ChangeType, type Stage } from './schema.js';
+import { CHANGE_TYPES, STAGES, frontmatterSchema } from './schema.js';
+import type { ChangeType, Stage } from './schema.js';
 import { entryFilename } from './slug.js';
 import { describeIssues } from './errors.js';
 

@@ -1,14 +1,8 @@
 import { groupByDay } from '../entries.js';
 import { firstParagraph } from '../markdown-parts.js';
 import { entryAudiences } from '../audience.js';
-import {
-  AUDIENCE_LABELS,
-  AUDIENCES,
-  CHANGE_TYPE_LABELS,
-  CHANGE_TYPES,
-  type ChangeType,
-  type Entry,
-} from '../schema.js';
+import { AUDIENCE_LABELS, AUDIENCES, CHANGE_TYPE_LABELS, CHANGE_TYPES } from '../schema.js';
+import type { ChangeType, Entry } from '../schema.js';
 import { API_PATH, apiEntry, entryMarkdownPath, LLMS_PATH, publicUrl } from './agents.js';
 import { activityChart, weeklyActivity } from './activity.js';
 import { joinUrl, resolveAsset } from './assets.js';
@@ -22,11 +16,13 @@ import {
   href,
   tagList,
   visualBlock,
-  type RenderContext,
 } from './components.js';
+import type { RenderContext } from './components.js';
 import { formatDay, formatNumber, formatWeekday, plural } from './format.js';
-import { GROUP_ROOTS, groupPath, type Group, type GroupKind } from './groups.js';
-import { html, raw, type SafeHtml } from './html.js';
+import { GROUP_ROOTS, groupPath } from './groups.js';
+import type { Group, GroupKind } from './groups.js';
+import { html, raw } from './html.js';
+import type { SafeHtml } from './html.js';
 import { renderMarkdown } from './markdown.js';
 import { areaColor, isOtherArea } from './palette.js';
 

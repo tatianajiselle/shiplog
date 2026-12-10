@@ -1,7 +1,8 @@
 import MarkdownIt from 'markdown-it';
 import { resolveAsset } from './assets.js';
 import { diagramSource } from './diagram.js';
-import { raw, type SafeHtml } from './html.js';
+import { raw } from './html.js';
+import type { SafeHtml } from './html.js';
 
 function createRenderer(base: string) {
   const md = new MarkdownIt({ html: false, linkify: true, typographer: true });

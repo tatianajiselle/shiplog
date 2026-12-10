@@ -1,6 +1,7 @@
 import type { Entry } from '../schema.js';
 import { formatDay, plural } from './format.js';
-import { html, type SafeHtml } from './html.js';
+import { html } from './html.js';
+import type { SafeHtml } from './html.js';
 
 export const ACTIVITY_WEEKS = 12;
 
