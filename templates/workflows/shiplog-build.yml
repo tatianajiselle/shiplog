@@ -1,0 +1,32 @@
+name: Shiplog
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: read
+
+concurrency:
+  group: shiplog
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - id: shiplog
+        uses: tatianajiselle/shiplog@v0
+        with:
+          deploy: none
+          url: https://example.com/changelog/
+          base-path: /changelog/
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: changelog-site
+          path: ${{ steps.shiplog.outputs.site }}

@@ -1,0 +1,70 @@
+{
+  "name": "shiplog",
+  "version": "0.1.0",
+  "description": "Turn merged pull requests into a visual, intent-first changelog site.",
+  "license": "MIT",
+  "author": "Tatiana Ensslin",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tatianajiselle/shiplog.git"
+  },
+  "homepage": "https://github.com/tatianajiselle/shiplog#readme",
+  "bugs": "https://github.com/tatianajiselle/shiplog/issues",
+  "keywords": [
+    "changelog",
+    "release-notes",
+    "github-actions",
+    "pull-requests",
+    "static-site"
+  ],
+  "type": "module",
+  "bin": {
+    "shiplog": "dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "templates"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "prepare": "npm run build",
+    "build": "rm -rf dist && tsc -p tsconfig.build.json && tsc -p src/client/tsconfig.json && node scripts/copy-assets.mjs",
+    "dev": "npm run build && node dist/cli.js build --root examples --out site && node dist/cli.js serve --dir site",
+    "bundle": "node scripts/bundle.mjs",
+    "demo": "npm run build && node dist/cli.js build --root examples --out site",
+    "typecheck": "tsc --noEmit && tsc -p src/client/tsconfig.json --noEmit",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm test"
+  },
+  "dependencies": {
+    "markdown-it": "^15.0.3",
+    "picomatch": "^4.0.7",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/markdown-it": "^14.2.0",
+    "@types/node": "^20.19.43",
+    "@types/picomatch": "^4.0.3",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.16.0",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.2",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^4.1.12"
+  }
+}

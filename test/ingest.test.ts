@@ -1,0 +1,125 @@
+import { readdir, readFile, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { loadEntries } from '../src/entries.js';
+import { fetchPullRequest, listMergedPullRequests, type Runner } from '../src/github.js';
+import { findEntryForPr, ingestPullRequest } from '../src/ingest.js';
+import { createEntry, init } from '../src/scaffold.js';
+import { config, pr, tempDir } from './helpers.js';
+
+describe('ingestPullRequest', () => {
+  it('writes a valid entry once and is idempotent', async () => {
+    const dir = await tempDir();
+    const body = '## Intent\nBecause.\n\n## Changelog\n- [x] Feature\ntags: search';
+    const first = await ingestPullRequest(pr({ body }), config(), dir);
+    expect(first.status).toBe('created');
+    const second = await ingestPullRequest(pr({ body }), config(), dir);
+    expect(second.status).toBe('skipped');
+
+    const entries = await loadEntries(dir);
+    expect(entries).toHaveLength(1);
+    expect(entries[0]?.data).toMatchObject({ type: 'feature', tags: ['search'] });
+    const text = await readFile(entries[0]?.file ?? '', 'utf8');
+    expect(text).not.toContain('draft');
+  });
+
+  it('overwrites in place with force, even after a retitle', async () => {
+    const dir = await tempDir();
+    await ingestPullRequest(pr(), config(), dir);
+    const result = await ingestPullRequest(pr({ title: 'fix: new title' }), config(), dir, {
+      force: true,
+    });
+    expect(result.status).toBe('updated');
+    expect(await readdir(dir)).toHaveLength(1);
+    expect((await loadEntries(dir))[0]?.data.title).toBe('New title');
+  });
+
+  it('finds entries by frontmatter when the filename was changed by hand', async () => {
+    const dir = await tempDir();
+    const result = await ingestPullRequest(pr(), config(), dir);
+    if (result.status === 'skipped') throw new Error('unexpected skip');
+    const renamed = path.join(dir, 'renamed.md');
+    await writeFile(renamed, await readFile(result.file, 'utf8'));
+    await writeFile(result.file, 'broken');
+    await writeFile(path.join(dir, 'zz-broken.md'), 'broken');
+    expect(await findEntryForPr(dir, 42)).toBe(result.file);
+    await writeFile(result.file, '');
+    expect(await findEntryForPr(path.join(dir), 99)).toBeUndefined();
+  });
+
+  it('does not write anything for skipped pull requests', async () => {
+    const dir = await tempDir();
+    const result = await ingestPullRequest(
+      pr({ labels: [{ name: 'no-changelog' }] }),
+      config(),
+      dir,
+    );
+    expect(result.status).toBe('skipped');
+    expect(await readdir(dir)).toEqual([]);
+  });
+});
+
+describe('github', () => {
+  it('requests the fields it needs and parses the result', async () => {
+    const calls: (readonly string[])[] = [];
+    const runner: Runner = (args) => {
+      calls.push(args);
+      return Promise.resolve(
+        JSON.stringify({
+          number: 7,
+          title: 'fix: x',
+          body: null,
+          url: 'https://github.com/a/b/pull/7',
+          mergedAt: '2026-01-01T00:00:00Z',
+          labels: [],
+          files: [],
+        }),
+      );
+    };
+    const result = await fetchPullRequest(7, 'a/b', runner);
+    expect(result.number).toBe(7);
+    expect(calls[0]).toEqual([
+      'pr',
+      'view',
+      '7',
+      '--json',
+      'number,title,body,url,mergedAt,mergeCommit,author,labels,files',
+      '--repo',
+      'a/b',
+    ]);
+  });
+
+  it('lists merged numbers oldest first', async () => {
+    const runner: Runner = () => Promise.resolve('[{"number":9},{"number":3},{"nope":1}]');
+    expect(await listMergedPullRequests({ limit: 5, base: 'main' }, runner)).toEqual([3, 9]);
+  });
+});
+
+describe('scaffold', () => {
+  it('creates project files without clobbering existing ones', async () => {
+    const dir = await tempDir();
+    const first = await init(dir);
+    expect(first.every((result) => result.status === 'created')).toBe(true);
+    await writeFile(path.join(dir, 'shiplog.config.json'), '{"title":"Mine"}');
+    const second = await init(dir);
+    expect(second.every((result) => result.status === 'exists')).toBe(true);
+    expect(await readFile(path.join(dir, 'shiplog.config.json'), 'utf8')).toBe('{"title":"Mine"}');
+    expect((await init(dir, true)).some((result) => result.status === 'overwritten')).toBe(true);
+  });
+
+  it('creates a hand-written entry that validates', async () => {
+    const dir = await tempDir();
+    const file = await createEntry({
+      dir,
+      title: 'Dark mode',
+      type: 'feature',
+      date: '2026-12-01',
+    });
+    expect(path.basename(file)).toBe('2026-12-01-dark-mode.md');
+    expect(await loadEntries(dir)).toHaveLength(1);
+    await expect(createEntry({ dir, title: 'Dark mode', date: '2026-12-01' })).rejects.toThrow(
+      /already exists/,
+    );
+    await expect(createEntry({ dir, title: 'X', type: 'shiny' })).rejects.toThrow(/Unknown type/);
+  });
+});

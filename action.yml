@@ -1,0 +1,280 @@
+name: Shiplog
+description: Turn merged pull requests into a visual, intent-first changelog site.
+author: Tatiana Ensslin
+branding:
+  icon: book-open
+  color: orange
+
+inputs:
+  command:
+    description: publish (ingest the merged PR, then build the site) or preview (render the would-be entry into the job summary).
+    required: false
+    default: publish
+  pr:
+    description: Pull request number. On push events it is resolved from the pushed commit when left empty.
+    required: false
+    default: ''
+  branch:
+    description: Branch that stores entries in its changelog/ directory. Created as an orphan branch when missing.
+    required: false
+    default: shiplog
+  strict:
+    description: In preview mode, fail the step when the entry has warnings such as a missing Intent section.
+    required: false
+    default: 'false'
+  comment:
+    description: In preview mode, also post the preview as one pull request comment that is updated on every run. Needs pull-requests write permission. Skipped for pull requests from forks.
+    required: false
+    default: 'false'
+  token:
+    description: Token used by the GitHub CLI to read pull requests.
+    required: false
+    default: ${{ github.token }}
+  working-directory:
+    description: Directory that holds shiplog.config.json, relative to the workspace.
+    required: false
+    default: .
+  deploy:
+    description: pages configures GitHub Pages and builds for it; none only builds the site so another step can deploy it anywhere.
+    required: false
+    default: pages
+  base-path:
+    description: Path the site is served under, such as /changelog/. Overrides the Pages path; when empty with deploy none, the config's basePath is used.
+    required: false
+    default: ''
+  url:
+    description: Absolute URL of the site, used for feeds, canonical links and agent files. Overrides the Pages URL.
+    required: false
+    default: ''
+
+outputs:
+  site:
+    description: Path to the built static site.
+    value: ${{ steps.build.outputs.site }}
+  entry:
+    description: Path to the entry file written by this run, or empty.
+    value: ${{ steps.ingest.outputs.entry }}
+
+runs:
+  using: composite
+  steps:
+    - name: Validate inputs
+      shell: bash
+      env:
+        INPUT_COMMAND: ${{ inputs.command }}
+        INPUT_PR: ${{ inputs.pr }}
+        INPUT_DEPLOY: ${{ inputs.deploy }}
+        INPUT_URL: ${{ inputs.url }}
+      run: |
+        set -euo pipefail
+        case "$INPUT_COMMAND" in
+          publish|preview) ;;
+          *) echo "::error::command must be publish or preview, got '$INPUT_COMMAND'"; exit 1 ;;
+        esac
+        case "$INPUT_DEPLOY" in
+          pages|none) ;;
+          *) echo "::error::deploy must be pages or none, got '$INPUT_DEPLOY'"; exit 1 ;;
+        esac
+        if [[ -n "$INPUT_URL" && ! "$INPUT_URL" =~ ^https?:// ]]; then
+          echo "::error::url must start with http:// or https://, got '$INPUT_URL'"
+          exit 1
+        fi
+        if [[ -n "$INPUT_PR" && ! "$INPUT_PR" =~ ^[0-9]+$ ]]; then
+          echo "::error::pr must be a pull request number, got '$INPUT_PR'"
+          exit 1
+        fi
+        if [[ "$INPUT_COMMAND" == "preview" && -z "$INPUT_PR" ]]; then
+          echo "::error::preview needs a pr number"
+          exit 1
+        fi
+
+    - name: Set up Node.js
+      uses: actions/setup-node@v7
+      with:
+        node-version: 22
+
+    - name: Install shiplog
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+      run: |
+        set -euo pipefail
+        cd "$ACTION_PATH"
+        if [[ -f "$ACTION_PATH/dist-action/cli.mjs" ]]; then
+          echo "SHIPLOG_CLI=$ACTION_PATH/dist-action/cli.mjs" >> "$GITHUB_ENV"
+          exit 0
+        fi
+        npm ci --no-audit --no-fund --loglevel=error
+        npm run build --silent
+        echo "SHIPLOG_CLI=$ACTION_PATH/dist/cli.js" >> "$GITHUB_ENV"
+
+    - name: Preview entry
+      if: inputs.command == 'preview'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        INPUT_PR: ${{ inputs.pr }}
+        INPUT_STRICT: ${{ inputs.strict }}
+        INPUT_WORKDIR: ${{ inputs.working-directory }}
+        REPO: ${{ github.repository }}
+      run: |
+        set -euo pipefail
+        cd "$GITHUB_WORKSPACE"
+        cd "$INPUT_WORKDIR"
+        args=(preview --pr "$INPUT_PR" --repo "$REPO" --root . --format markdown)
+        if [[ "$INPUT_STRICT" == "true" ]]; then args+=(--strict); fi
+        out="$RUNNER_TEMP/shiplog-preview.md"
+        body="$RUNNER_TEMP/shiplog-preview-body.md"
+        status=0
+        node "$SHIPLOG_CLI" "${args[@]}" > "$out" || status=$?
+        {
+          echo "## Shiplog preview for #$INPUT_PR"
+          echo
+          cat "$out"
+        } > "$body"
+        cat "$body" >> "$GITHUB_STEP_SUMMARY"
+        exit "$status"
+
+    - name: Comment preview on pull request
+      if: ${{ !cancelled() && inputs.command == 'preview' && inputs.comment == 'true' }}
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        INPUT_PR: ${{ inputs.pr }}
+        REPO: ${{ github.repository }}
+        HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+      run: |
+        set -uo pipefail
+        body="$RUNNER_TEMP/shiplog-preview-body.md"
+        if [[ ! -s "$body" ]]; then
+          echo "::notice::No preview was rendered, so there is nothing to comment."
+          exit 0
+        fi
+        if [[ -n "$HEAD_REPO" && "$HEAD_REPO" != "$REPO" ]]; then
+          echo "::notice::This pull request comes from a fork, so the preview stays in the job summary."
+          exit 0
+        fi
+        marker='<!-- shiplog-preview -->'
+        payload="$RUNNER_TEMP/shiplog-comment.json"
+        if ! { printf '%s\n\n' "$marker"; cat "$body"; } | jq -Rs '{body: .}' > "$payload"; then
+          echo "::warning::Could not build the preview comment; it is only in the job summary."
+          exit 0
+        fi
+        if ! ids="$(gh api --paginate "repos/$REPO/issues/$INPUT_PR/comments" \
+          --jq '.[] | select(.user.type == "Bot" and (.body | startswith("<!-- shiplog-preview -->"))) | .id')"; then
+          echo "::warning::Could not list comments on #$INPUT_PR; the preview is only in the job summary."
+          exit 0
+        fi
+        id="${ids%%$'\n'*}"
+        if [[ -n "$id" ]] && gh api -X PATCH "repos/$REPO/issues/comments/$id" --input "$payload" > /dev/null; then
+          echo "Updated the preview comment on #$INPUT_PR."
+        elif gh api -X POST "repos/$REPO/issues/$INPUT_PR/comments" --input "$payload" > /dev/null; then
+          echo "Posted a preview comment on #$INPUT_PR."
+        else
+          echo "::warning::Could not post the preview comment on #$INPUT_PR; it is only in the job summary."
+        fi
+
+    - name: Configure Pages
+      id: pages
+      if: inputs.command == 'publish' && inputs.deploy == 'pages'
+      uses: actions/configure-pages@v6
+
+    - name: Prepare entries branch
+      id: data
+      if: inputs.command == 'publish'
+      shell: bash
+      env:
+        INPUT_BRANCH: ${{ inputs.branch }}
+        INPUT_WORKDIR: ${{ inputs.working-directory }}
+      run: |
+        set -euo pipefail
+        cd "$GITHUB_WORKSPACE"
+        current="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || true)"
+        if [[ "$INPUT_BRANCH" == "$current" ]]; then
+          data="$GITHUB_WORKSPACE/$INPUT_WORKDIR"
+        else
+          data="$RUNNER_TEMP/shiplog-data"
+          if git ls-remote --exit-code --heads origin "$INPUT_BRANCH" > /dev/null 2>&1; then
+            git fetch --no-tags origin "+refs/heads/$INPUT_BRANCH:refs/remotes/origin/$INPUT_BRANCH"
+            git worktree add -B "$INPUT_BRANCH" "$data" "origin/$INPUT_BRANCH"
+          else
+            git worktree add --detach "$data"
+            git -C "$data" checkout --orphan "$INPUT_BRANCH"
+            git -C "$data" rm -rf --quiet --ignore-unmatch .
+          fi
+        fi
+        mkdir -p "$data/changelog"
+        echo "dir=$data" >> "$GITHUB_OUTPUT"
+
+    - name: Ingest pull request
+      id: ingest
+      if: inputs.command == 'publish'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        INPUT_PR: ${{ inputs.pr }}
+        INPUT_BRANCH: ${{ inputs.branch }}
+        INPUT_WORKDIR: ${{ inputs.working-directory }}
+        DATA_DIR: ${{ steps.data.outputs.dir }}
+        REPO: ${{ github.repository }}
+      run: |
+        set -euo pipefail
+        pr="$INPUT_PR"
+        if [[ -z "$pr" && "$GITHUB_EVENT_NAME" == "push" ]]; then
+          pr="$(gh api "repos/$REPO/commits/$GITHUB_SHA/pulls" \
+            --jq '[.[] | select(.merged_at != null)][0].number // empty')"
+        fi
+        if [[ -z "$pr" ]]; then
+          echo "No merged pull request for this run; rebuilding the site only."
+          echo "entry=" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        cd "$GITHUB_WORKSPACE"
+        cd "$INPUT_WORKDIR"
+        node "$SHIPLOG_CLI" ingest --pr "$pr" --repo "$REPO" --root . --entries "$DATA_DIR/changelog"
+        git -C "$DATA_DIR" add -A changelog
+        mapfile -t changed_files < <(git -C "$DATA_DIR" diff --cached --name-only -- changelog)
+        changed="${changed_files[0]:-}"
+        if [[ -z "$changed" ]]; then
+          echo "Entry for #$pr is already up to date."
+          echo "entry=" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        git -C "$DATA_DIR" \
+          -c user.name="github-actions[bot]" \
+          -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+          commit --quiet -m "chore(shiplog): add changelog entry for #$pr"
+        if ! git -C "$DATA_DIR" push --quiet origin "HEAD:refs/heads/$INPUT_BRANCH"; then
+          git -C "$DATA_DIR" pull --quiet --rebase origin "$INPUT_BRANCH"
+          git -C "$DATA_DIR" push --quiet origin "HEAD:refs/heads/$INPUT_BRANCH"
+        fi
+        echo "entry=$(git -C "$DATA_DIR" rev-parse --show-toplevel)/$changed" >> "$GITHUB_OUTPUT"
+
+    - name: Build site
+      id: build
+      if: inputs.command == 'publish'
+      shell: bash
+      env:
+        INPUT_WORKDIR: ${{ inputs.working-directory }}
+        DATA_DIR: ${{ steps.data.outputs.dir }}
+        INPUT_DEPLOY: ${{ inputs.deploy }}
+        INPUT_BASE_PATH: ${{ inputs.base-path }}
+        INPUT_URL: ${{ inputs.url }}
+        PAGES_BASE_PATH: ${{ steps.pages.outputs.base_path }}
+        PAGES_BASE_URL: ${{ steps.pages.outputs.base_url }}
+      run: |
+        set -euo pipefail
+        cd "$GITHUB_WORKSPACE"
+        cd "$INPUT_WORKDIR"
+        site="$RUNNER_TEMP/shiplog-site"
+        base="$INPUT_BASE_PATH"
+        url="$INPUT_URL"
+        if [[ "$INPUT_DEPLOY" == "pages" ]]; then
+          if [[ -z "$base" ]]; then base="${PAGES_BASE_PATH%/}/"; fi
+          if [[ -z "$url" ]]; then url="$PAGES_BASE_URL"; fi
+        fi
+        args=(build --root . --entries "$DATA_DIR/changelog" --out "$site")
+        if [[ -n "$base" ]]; then args+=(--base "$base"); fi
+        if [[ -n "$url" ]]; then args+=(--url "$url"); fi
+        node "$SHIPLOG_CLI" "${args[@]}"
+        echo "site=$site" >> "$GITHUB_OUTPUT"

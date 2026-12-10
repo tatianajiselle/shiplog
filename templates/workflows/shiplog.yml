@@ -1,0 +1,42 @@
+name: Shiplog
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Pull request number to ingest before rebuilding
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+  pull-requests: read
+
+concurrency:
+  group: shiplog
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - id: shiplog
+        uses: tatianajiselle/shiplog@v0
+        with:
+          pr: ${{ inputs.pr }}
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: ${{ steps.shiplog.outputs.site }}
+
+      - id: deploy
+        uses: actions/deploy-pages@v5

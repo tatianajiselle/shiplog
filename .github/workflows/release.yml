@@ -1,0 +1,52 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm test
+
+      - run: npm run bundle
+
+      - name: Smoke test the bundle
+        run: |
+          set -euo pipefail
+          node dist-action/cli.mjs --help > /dev/null
+          node dist-action/cli.mjs build --root examples --out "$RUNNER_TEMP/site"
+          test -f "$RUNNER_TEMP/site/index.html"
+          test -f "$RUNNER_TEMP/site/changelog.json"
+
+      - name: Point the tags at the bundled commit
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          major="${TAG%%.*}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --detach
+          git add --force dist-action
+          git commit --quiet -m "chore(release): bundle $TAG"
+          git tag --force "$TAG"
+          git tag --force "$major"
+          git push --force origin "refs/tags/$TAG" "refs/tags/$major"

@@ -1,0 +1,43 @@
+{
+  "title": "Orbit Changelog",
+  "description": "What shipped in Orbit, why it shipped, and where it landed in the system.",
+  "entries": "changelog",
+  "pageSize": 6,
+  "areas": [
+    {
+      "name": "Web app",
+      "match": ["apps/web/**"],
+      "audience": ["users"]
+    },
+    {
+      "name": "Mobile",
+      "match": ["apps/mobile/**"],
+      "audience": ["users"]
+    },
+    {
+      "name": "Database",
+      "match": ["services/api/migrations/**", "db/**"],
+      "audience": ["operators"]
+    },
+    {
+      "name": "API",
+      "match": ["services/api/**"],
+      "audience": ["developers"]
+    },
+    {
+      "name": "Design system",
+      "match": ["packages/ui/**"],
+      "audience": ["users", "developers"]
+    },
+    {
+      "name": "Infra",
+      "match": [".github/**", "infra/**", "Dockerfile"],
+      "audience": ["operators"]
+    },
+    {
+      "name": "Docs",
+      "match": ["docs/**", "**/*.md"],
+      "audience": ["developers"]
+    }
+  ]
+}

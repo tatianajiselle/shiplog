@@ -1,0 +1,74 @@
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { ShiplogError } from './errors.js';
+import { GH_PR_FIELDS, parsePullRequest, type GhPullRequest } from './pr.js';
+
+const run = promisify(execFile);
+const MAX_BUFFER = 64 * 1024 * 1024;
+
+export type Runner = (args: readonly string[]) => Promise<string>;
+
+export const ghRunner: Runner = async (args) => {
+  try {
+    const { stdout } = await run('gh', [...args], { maxBuffer: MAX_BUFFER, encoding: 'utf8' });
+    return stdout;
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
+      throw new ShiplogError('The GitHub CLI (gh) is not installed', [
+        'install it from https://cli.github.com and run `gh auth login`, or pass --file',
+      ]);
+    }
+    const stderr =
+      error instanceof Error && 'stderr' in error && typeof error.stderr === 'string'
+        ? error.stderr.trim()
+        : String(error);
+    throw new ShiplogError(`gh ${args.slice(0, 2).join(' ')} failed`, [stderr]);
+  }
+};
+
+function repoArgs(repo: string | undefined): string[] {
+  return repo ? ['--repo', repo] : [];
+}
+
+export async function fetchPullRequest(
+  number: number,
+  repo: string | undefined,
+  runner: Runner = ghRunner,
+): Promise<GhPullRequest> {
+  const stdout = await runner([
+    'pr',
+    'view',
+    String(number),
+    '--json',
+    GH_PR_FIELDS.join(','),
+    ...repoArgs(repo),
+  ]);
+  return parsePullRequest(JSON.parse(stdout), `PR #${number}`);
+}
+
+export async function listMergedPullRequests(
+  options: { limit: number; base: string; repo?: string | undefined },
+  runner: Runner = ghRunner,
+): Promise<number[]> {
+  const stdout = await runner([
+    'pr',
+    'list',
+    '--state',
+    'merged',
+    '--base',
+    options.base,
+    '--limit',
+    String(options.limit),
+    '--json',
+    'number',
+    ...repoArgs(options.repo),
+  ]);
+  const parsed = JSON.parse(stdout) as unknown;
+  if (!Array.isArray(parsed)) throw new ShiplogError('gh pr list returned unexpected JSON');
+  return parsed
+    .map((item: unknown) =>
+      typeof item === 'object' && item !== null && 'number' in item ? Number(item.number) : NaN,
+    )
+    .filter((value) => Number.isInteger(value) && value > 0)
+    .sort((a, b) => a - b);
+}

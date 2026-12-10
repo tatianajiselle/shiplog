@@ -1,0 +1,440 @@
+#!/usr/bin/env node
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { parseArgs, type ParseArgsConfig } from 'node:util';
+import { buildSite, listMedia, renderProject, resolveEntriesDir, SITE_ASSETS } from './build.js';
+import { loadConfig, type Config } from './config.js';
+import { loadEntries } from './entries.js';
+import { ShiplogError } from './errors.js';
+import { fetchPullRequest, listMergedPullRequests } from './github.js';
+import { ingestPullRequest, renderEntryFile } from './ingest.js';
+import { parsePullRequest, pullRequestToEntry, toSerializable, type GhPullRequest } from './pr.js';
+import { createEntry, init } from './scaffold.js';
+import { serve } from './serve.js';
+import { verifySite } from './verify-site.js';
+import { VERSION } from './version.js';
+
+const HELP = `shiplog ${VERSION}
+Turn merged pull requests into a visual, intent-first changelog.
+
+Usage
+  shiplog <command> [options]
+
+Commands
+  init                 Scaffold config, PR template and workflows
+  new <title>          Create an entry by hand
+  ingest               Record a merged pull request as an entry
+  backfill             Record recently merged pull requests
+  preview              Show the entry a pull request would produce
+  build                Render the static site
+  check                Validate config and entries, then render the site and check links
+  serve                Preview a built site locally
+
+Global options
+  --root <dir>         Project root containing shiplog.config.json (default: .)
+  --entries <dir>      Entries directory (default: from config)
+  -h, --help           Show help
+  -v, --version        Show version
+
+Run "shiplog <command> --help" for command options.
+`;
+
+const COMMAND_HELP: Record<string, string> = {
+  init: `shiplog init [--force]
+  Writes shiplog.config.json, .github/pull_request_template.md,
+  .github/workflows/shiplog.yml, .github/workflows/shiplog-preview.yml
+  and changelog/media/. Existing files are kept unless --force is given.`,
+  new: `shiplog new <title> [--type <type>] [--stage <stage>] [--date YYYY-MM-DD]`,
+  ingest: `shiplog ingest (--pr <number> [--repo owner/name] | --file pr.json) [--force] [--allow-unmerged]
+  --file takes the JSON printed by
+  gh pr view <n> --json number,title,body,url,mergedAt,mergeCommit,author,labels,files`,
+  backfill: `shiplog backfill [--limit 30] [--base main] [--repo owner/name]`,
+  preview: `shiplog preview (--pr <number> [--repo owner/name] | --file pr.json) [--strict] [--format markdown|json]
+  --strict exits with status 1 when the pull request has warnings.`,
+  build: `shiplog build [--out site] [--base /] [--url https://example.com/changelog] [--drafts]`,
+  check: `shiplog check [--drafts]`,
+  serve: `shiplog serve [--dir site] [--port 4321] [--base /]`,
+};
+
+const GLOBAL_OPTIONS = {
+  root: { type: 'string', default: '.' },
+  entries: { type: 'string' },
+  help: { type: 'boolean', short: 'h', default: false },
+} as const satisfies ParseArgsConfig['options'];
+
+const COMMAND_OPTIONS = {
+  init: { force: { type: 'boolean', default: false } },
+  new: {
+    type: { type: 'string' },
+    stage: { type: 'string' },
+    date: { type: 'string' },
+  },
+  ingest: {
+    pr: { type: 'string' },
+    repo: { type: 'string' },
+    file: { type: 'string' },
+    force: { type: 'boolean', default: false },
+    'allow-unmerged': { type: 'boolean', default: false },
+  },
+  backfill: {
+    limit: { type: 'string', default: '30' },
+    base: { type: 'string', default: 'main' },
+    repo: { type: 'string' },
+  },
+  preview: {
+    pr: { type: 'string' },
+    repo: { type: 'string' },
+    file: { type: 'string' },
+    strict: { type: 'boolean', default: false },
+    format: { type: 'string', default: 'markdown' },
+  },
+  build: {
+    out: { type: 'string', default: 'site' },
+    base: { type: 'string' },
+    url: { type: 'string' },
+    drafts: { type: 'boolean', default: false },
+  },
+  check: { drafts: { type: 'boolean', default: false } },
+  serve: {
+    dir: { type: 'string', default: 'site' },
+    port: { type: 'string', default: '4321' },
+    base: { type: 'string', default: '/' },
+  },
+} as const satisfies Record<string, ParseArgsConfig['options']>;
+
+type Command = keyof typeof COMMAND_OPTIONS;
+
+function isCommand(value: string | undefined): value is Command {
+  return value !== undefined && Object.hasOwn(COMMAND_OPTIONS, value);
+}
+
+class UsageError extends ShiplogError {}
+
+const useColor = process.stdout.isTTY && !process.env.NO_COLOR;
+const paint = (code: number) => (text: string) =>
+  useColor ? `\u001b[${code}m${text}\u001b[0m` : text;
+const green = paint(32);
+const yellow = paint(33);
+const red = paint(31);
+const dim = paint(2);
+
+function parsePositiveInt(value: string | undefined, flag: string): number {
+  const parsed = Number(value);
+  if (!value || !Number.isInteger(parsed) || parsed <= 0) {
+    throw new UsageError(`${flag} must be a positive integer`);
+  }
+  return parsed;
+}
+
+async function context(values: { root?: string; entries?: string }) {
+  const root = path.resolve(values.root ?? '.');
+  const { config } = await loadConfig(root);
+  return { root, config, entriesDir: resolveEntriesDir(root, config, values.entries) };
+}
+
+async function readPullRequest(
+  values: {
+    pr?: string | undefined;
+    file?: string | undefined;
+    repo?: string | undefined;
+  },
+  config: Config,
+): Promise<GhPullRequest> {
+  if (values.file && values.pr) throw new UsageError('use either --pr or --file, not both');
+  if (values.file) {
+    const text = values.file === '-' ? await readStdin() : await readFile(values.file, 'utf8');
+    let json: unknown;
+    try {
+      json = JSON.parse(text);
+    } catch (error) {
+      throw new ShiplogError(`${values.file}: invalid JSON`, [
+        error instanceof Error ? error.message : String(error),
+      ]);
+    }
+    return parsePullRequest(json, values.file);
+  }
+  if (values.pr)
+    return fetchPullRequest(parsePositiveInt(values.pr, '--pr'), values.repo ?? config.repo);
+  throw new UsageError('pass --pr <number> or --file <pr.json>');
+}
+
+async function readStdin(): Promise<string> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of process.stdin) chunks.push(chunk as Buffer);
+  return Buffer.concat(chunks).toString('utf8');
+}
+
+function previewMarkdown(pr: GhPullRequest, config: Config): { text: string; warnings: number } {
+  const conversion = pullRequestToEntry(pr, config, { allowUnmerged: true });
+  if (conversion.kind === 'skip') {
+    return {
+      text: `### Shiplog preview\n\nThis pull request will not appear in the changelog: ${conversion.reason}.\n`,
+      warnings: 0,
+    };
+  }
+  const { entry } = conversion;
+  const lines = ['### Shiplog preview', ''];
+  for (const warning of entry.warnings) lines.push(`> [!WARNING]\n> ${warning}`, '');
+  lines.push(
+    `**${entry.data.title}** · \`${entry.data.type}\`${entry.data.stage ? ` · \`${entry.data.stage}\`` : ''}`,
+    '',
+    entry.data.summary,
+    '',
+  );
+  if (entry.data.footprint.length > 0) {
+    lines.push('| Area | Files | + | − |', '| --- | ---: | ---: | ---: |');
+    for (const area of entry.data.footprint) {
+      lines.push(`| ${area.area} | ${area.files} | ${area.additions} | ${area.deletions} |`);
+    }
+    lines.push('');
+  }
+  if (entry.data.visuals.length > 0)
+    lines.push(`${entry.data.visuals.length} visual(s) attached.`, '');
+  lines.push(
+    '<details><summary>Entry file</summary>',
+    '',
+    '````md',
+    renderEntryFile(entry).trimEnd(),
+    '````',
+    '',
+    '</details>',
+    '',
+  );
+  return { text: lines.join('\n'), warnings: entry.warnings.length };
+}
+
+async function run(argv: readonly string[]): Promise<number> {
+  const [first, ...rest] = argv;
+  if (first === '--version' || first === '-v') {
+    process.stdout.write(`${VERSION}\n`);
+    return 0;
+  }
+  if (first === undefined || first === '--help' || first === '-h' || first === 'help') {
+    process.stdout.write(HELP);
+    return 0;
+  }
+  if (!isCommand(first)) throw new UsageError(`Unknown command "${first}"`, ['run shiplog --help']);
+
+  const { values, positionals } = parseArgs({
+    args: [...rest],
+    options: { ...GLOBAL_OPTIONS, ...COMMAND_OPTIONS[first] },
+    allowPositionals: first === 'new',
+    strict: true,
+  }) as { values: Record<string, string | boolean | undefined>; positionals: string[] };
+
+  if (values.help) {
+    process.stdout.write(`${COMMAND_HELP[first] ?? HELP}\n`);
+    return 0;
+  }
+
+  const str = (key: string) => (typeof values[key] === 'string' ? values[key] : undefined);
+  const bool = (key: string) => values[key] === true;
+  const globals = {
+    root: str('root') ?? '.',
+    ...(str('entries') ? { entries: str('entries') ?? '' } : {}),
+  };
+
+  switch (first) {
+    case 'init': {
+      const results = await init(path.resolve(globals.root), bool('force'));
+      for (const result of results) {
+        const mark =
+          result.status === 'exists' ? dim('exists     ') : green(result.status.padEnd(11));
+        process.stdout.write(`${mark} ${result.file}\n`);
+      }
+      process.stdout.write(
+        `\nNext: enable GitHub Pages with "GitHub Actions" as the source, then merge a pull request.\n`,
+      );
+      return 0;
+    }
+    case 'new': {
+      const title = positionals.join(' ').trim();
+      if (!title) throw new UsageError('shiplog new needs a title', [COMMAND_HELP.new ?? '']);
+      const { entriesDir } = await context(globals);
+      const file = await createEntry({
+        dir: entriesDir,
+        title,
+        type: str('type'),
+        stage: str('stage'),
+        date: str('date'),
+      });
+      process.stdout.write(`${green('created')} ${path.relative(process.cwd(), file)}\n`);
+      return 0;
+    }
+    case 'ingest': {
+      const { config, entriesDir } = await context(globals);
+      const pr = await readPullRequest(
+        { pr: str('pr'), file: str('file'), repo: str('repo') },
+        config,
+      );
+      const result = await ingestPullRequest(pr, config, entriesDir, {
+        force: bool('force'),
+        allowUnmerged: bool('allow-unmerged'),
+      });
+      if (result.status === 'skipped') {
+        process.stdout.write(`${dim('skipped')} PR #${pr.number}: ${result.reason}\n`);
+        return 0;
+      }
+      process.stdout.write(
+        `${green(result.status)} ${path.relative(process.cwd(), result.file)}\n`,
+      );
+      for (const warning of result.entry.warnings)
+        process.stderr.write(`${yellow('warning')} ${warning}\n`);
+      if (process.env.GITHUB_OUTPUT) {
+        const { appendFile } = await import('node:fs/promises');
+        await appendFile(process.env.GITHUB_OUTPUT, `entry=${result.file}\n`);
+      }
+      return 0;
+    }
+    case 'backfill': {
+      const { config, entriesDir } = await context(globals);
+      const repo = str('repo') ?? config.repo;
+      const numbers = await listMergedPullRequests({
+        limit: parsePositiveInt(str('limit'), '--limit'),
+        base: str('base') ?? 'main',
+        repo,
+      });
+      const pulls = await mapLimit(numbers, 4, (number) => fetchPullRequest(number, repo));
+      const counts = { created: 0, updated: 0, skipped: 0 };
+      for (const pr of pulls) {
+        const result = await ingestPullRequest(pr, config, entriesDir);
+        counts[result.status]++;
+        const label = result.status === 'skipped' ? dim('skipped') : green(result.status);
+        const detail =
+          result.status === 'skipped' ? result.reason : path.relative(process.cwd(), result.file);
+        process.stdout.write(`${label} #${pr.number} ${dim(detail)}\n`);
+      }
+      process.stdout.write(`\n${counts.created} created, ${counts.skipped} skipped\n`);
+      return 0;
+    }
+    case 'preview': {
+      const { config } = await context(globals);
+      const pr = await readPullRequest(
+        { pr: str('pr'), file: str('file'), repo: str('repo') },
+        config,
+      );
+      const format = str('format');
+      if (format === 'json') {
+        const conversion = pullRequestToEntry(pr, config, { allowUnmerged: true });
+        const payload =
+          conversion.kind === 'skip'
+            ? conversion
+            : {
+                kind: 'entry',
+                filename: conversion.entry.filename,
+                data: toSerializable(conversion.entry.data),
+                body: conversion.entry.body,
+                warnings: conversion.entry.warnings,
+              };
+        process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
+        return bool('strict') && conversion.kind === 'entry' && conversion.entry.warnings.length > 0
+          ? 1
+          : 0;
+      }
+      if (format !== 'markdown') throw new UsageError('--format must be markdown or json');
+      const { text, warnings } = previewMarkdown(pr, config);
+      process.stdout.write(text);
+      return bool('strict') && warnings > 0 ? 1 : 0;
+    }
+    case 'build': {
+      const started = performance.now();
+      const result = await buildSite({
+        root: globals.root,
+        out: str('out') ?? 'site',
+        entries: globals.entries,
+        base: str('base'),
+        url: str('url'),
+        drafts: bool('drafts'),
+      });
+      const ms = Math.round(performance.now() - started);
+      process.stdout.write(
+        `${green('built')} ${result.entries} entries → ${path.relative(process.cwd(), result.out) || '.'} ${dim(`(${result.files} files, base ${result.base}, ${ms} ms)`)}\n`,
+      );
+      if (!result.feeds) {
+        process.stdout.write(
+          dim('feeds skipped: set "url" in shiplog.config.json or pass --url\n'),
+        );
+      }
+      return 0;
+    }
+    case 'check': {
+      const { root, entriesDir } = await context(globals);
+      const entries = await loadEntries(entriesDir, { includeDrafts: true });
+      process.stdout.write(`${green('ok')} config and ${entries.length} entries are valid\n`);
+      const site = await renderProject({
+        root,
+        entries: globals.entries,
+        drafts: bool('drafts'),
+        assets: { css: '', js: '' },
+      });
+      const problems = verifySite(site.files, {
+        base: site.base,
+        url: site.url,
+        extraPaths: [...SITE_ASSETS, ...(await listMedia(entriesDir))],
+      });
+      if (problems.length > 0) {
+        throw new ShiplogError(
+          `The rendered site has ${problems.length === 1 ? '1 problem' : `${String(problems.length)} problems`}`,
+          problems,
+        );
+      }
+      process.stdout.write(
+        `${green('ok')} site renders ${site.files.length} files with no broken links\n`,
+      );
+      return 0;
+    }
+    case 'serve': {
+      const base = str('base') ?? '/';
+      const port = parsePositiveInt(str('port'), '--port');
+      await serve({ dir: str('dir') ?? 'site', port, base });
+      process.stdout.write(
+        `${green('serving')} http://localhost:${port}${base === '/' ? '/' : `/${base.replace(/^\/+|\/+$/g, '')}/`}\n`,
+      );
+      return 0;
+    }
+  }
+}
+
+async function mapLimit<T, R>(
+  items: readonly T[],
+  limit: number,
+  fn: (item: T) => Promise<R>,
+): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const index = next++;
+      results[index] = await fn(items[index] as T);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return results;
+}
+
+run(process.argv.slice(2)).then(
+  (code) => {
+    process.exitCode = code;
+  },
+  (error: unknown) => {
+    if (error instanceof ShiplogError) {
+      process.stderr.write(`${red('error')} ${error.format()}\n`);
+      process.exitCode = error instanceof UsageError ? 2 : 1;
+      return;
+    }
+    if (
+      error instanceof Error &&
+      'code' in error &&
+      typeof error.code === 'string' &&
+      error.code.startsWith('ERR_PARSE_ARGS')
+    ) {
+      process.stderr.write(`${red('error')} ${error.message}\n`);
+      process.exitCode = 2;
+      return;
+    }
+    process.stderr.write(
+      `${red('error')} ${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`,
+    );
+    process.exitCode = 1;
+  },
+);

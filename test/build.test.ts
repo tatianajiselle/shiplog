@@ -1,0 +1,151 @@
+import { execFile } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { cp, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+import { describe, expect, it } from 'vitest';
+import { BUILD_MARKER, buildSite, normalizeBase } from '../src/build.js';
+import { tempDir } from './helpers.js';
+
+const root = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
+const examples = path.join(root, 'examples');
+const cli = path.join(root, 'dist', 'cli.js');
+const assets = { css: 'body{}', js: 'export {};' };
+const run = promisify(execFile);
+
+describe('normalizeBase', () => {
+  it('adds slashes and rejects odd characters', () => {
+    expect(normalizeBase('')).toBe('/');
+    expect(normalizeBase('repo')).toBe('/repo/');
+    expect(normalizeBase('/a/b//')).toBe('/a/b/');
+    expect(() => normalizeBase('/"><x')).toThrow(/Invalid base path/);
+  });
+});
+
+describe('buildSite', () => {
+  it('builds the example project with media and a marker file', async () => {
+    const out = path.join(await tempDir(), 'site');
+    const result = await buildSite({ root: examples, out, assets, url: 'https://acme.dev/log/' });
+    expect(result.entries).toBeGreaterThanOrEqual(10);
+    expect(result.feeds).toBe(true);
+    const names = await readdir(out);
+    expect(names).toEqual(
+      expect.arrayContaining(['index.html', 'assets', 'media', 'entries', BUILD_MARKER]),
+    );
+    expect(await readFile(path.join(out, 'assets', 'style.css'), 'utf8')).toBe('body{}');
+    expect((await readdir(path.join(out, 'media'))).some((name) => name.endsWith('.svg'))).toBe(
+      true,
+    );
+    expect((await readdir(path.join(out, 'media'))).some((name) => name.startsWith('.'))).toBe(
+      false,
+    );
+  });
+
+  it('rebuilds over its own output but refuses foreign or dangerous directories', async () => {
+    const dir = await tempDir();
+    const out = path.join(dir, 'site');
+    await buildSite({ root: examples, out, assets });
+    await buildSite({ root: examples, out, assets });
+
+    const foreign = path.join(dir, 'precious');
+    await mkdir(foreign);
+    await writeFile(path.join(foreign, 'keep.txt'), 'x');
+    await expect(buildSite({ root: examples, out: foreign, assets })).rejects.toThrow(
+      /Refusing to overwrite/,
+    );
+    expect(existsSync(path.join(foreign, 'keep.txt'))).toBe(true);
+
+    const project = path.join(dir, 'project');
+    await cp(examples, project, { recursive: true });
+    await expect(buildSite({ root: project, out: dir, assets })).rejects.toThrow(/Refusing/);
+    await expect(
+      buildSite({ root: project, out: path.join(project, 'changelog'), assets }),
+    ).rejects.toThrow(/Refusing/);
+  });
+});
+
+describe.skipIf(!existsSync(cli))('cli', () => {
+  it('prints help and version, and exits 2 on usage errors', async () => {
+    expect((await run('node', [cli, '--version'])).stdout.trim()).toMatch(/^\d+\.\d+\.\d+$/);
+    expect((await run('node', [cli, '--help'])).stdout).toContain('Commands');
+    await expect(run('node', [cli, 'nope'])).rejects.toMatchObject({ code: 2 });
+    await expect(run('node', [cli, 'build', '--bogus'])).rejects.toMatchObject({ code: 2 });
+  });
+
+  it('runs init, ingest from a file, preview, check and build end to end', async () => {
+    const dir = await tempDir();
+    await run('node', [cli, 'init', '--root', dir]);
+    const prFile = path.join(dir, 'pr.json');
+    await writeFile(
+      prFile,
+      JSON.stringify({
+        number: 5,
+        title: 'feat(search): instant results',
+        body: '## Intent\nFinding things should feel instant.\n\n## Changelog\n- [x] Feature',
+        url: 'https://github.com/acme/orbit/pull/5',
+        mergedAt: '2026-12-01T10:00:00Z',
+        mergeCommit: { oid: 'abcdef1234567' },
+        author: { login: 'juno-hale' },
+        labels: [],
+        files: [{ path: 'src/search.ts', additions: 10, deletions: 2 }],
+      }),
+    );
+
+    const preview = await run('node', [
+      cli,
+      'preview',
+      '--root',
+      dir,
+      '--file',
+      prFile,
+      '--strict',
+    ]);
+    expect(preview.stdout).toContain('**Instant results**');
+
+    const ingest = await run('node', [cli, 'ingest', '--root', dir, '--file', prFile]);
+    expect(ingest.stdout).toMatch(/created .*2026-12-01-pr-5-instant-results\.md/);
+    expect((await run('node', [cli, 'ingest', '--root', dir, '--file', prFile])).stdout).toMatch(
+      /skipped/,
+    );
+
+    const checked = (await run('node', [cli, 'check', '--root', dir])).stdout;
+    expect(checked).toContain('1 entries');
+    expect(checked).toContain('no broken links');
+    const out = path.join(dir, 'site');
+    await run('node', [cli, 'build', '--root', dir, '--out', out]);
+    expect(await readFile(path.join(out, 'index.html'), 'utf8')).toContain('Instant results');
+
+    const entryFile = path.join(dir, 'changelog', '2026-12-01-pr-5-instant-results.md');
+    const original = await readFile(entryFile, 'utf8');
+    await writeFile(entryFile, `${original}\n![missing](media/missing.png)\n`);
+    const failure = await run('node', [cli, 'check', '--root', dir]).then(
+      () => undefined,
+      (error: unknown) => error as { code: number; stderr: string },
+    );
+    expect(failure?.code).toBe(1);
+    expect(failure?.stderr).toContain('broken link "/media/missing.png"');
+    await writeFile(entryFile, original);
+
+    await writeFile(path.join(dir, 'changelog', 'broken.md'), '---\ntitle: x\n---\n');
+    await expect(run('node', [cli, 'check', '--root', dir])).rejects.toMatchObject({ code: 1 });
+  });
+
+  it('fails preview --strict when the intent is missing', async () => {
+    const dir = await tempDir();
+    const prFile = path.join(dir, 'pr.json');
+    await writeFile(
+      prFile,
+      JSON.stringify({
+        number: 6,
+        title: 'Update stuff',
+        body: '',
+        url: 'https://github.com/acme/orbit/pull/6',
+        mergedAt: null,
+      }),
+    );
+    await expect(
+      run('node', [cli, 'preview', '--root', dir, '--file', prFile, '--strict']),
+    ).rejects.toMatchObject({ code: 1 });
+  });
+});

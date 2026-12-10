@@ -1,0 +1,13 @@
+{
+  "title": "Changelog",
+  "description": "What shipped, and why.",
+  "entries": "changelog",
+  "accent": "#c96442",
+  "pageSize": 25,
+  "areas": [
+    { "name": "App", "match": ["src/**", "app/**"], "audience": ["users"] },
+    { "name": "API", "match": ["api/**", "server/**"], "audience": ["developers"] },
+    { "name": "Docs", "match": ["docs/**", "**/*.md"], "audience": ["developers"] },
+    { "name": "Tooling", "match": [".github/**", "scripts/**", "*.json", "*.config.*"] }
+  ]
+}
