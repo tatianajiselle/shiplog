@@ -28,9 +28,7 @@ Unbounded list responses were the top cause of API timeouts and memory spikes. A
 
 - `GET /v1/tasks` and `GET /v1/projects/{id}/tasks` return `{ data, next_cursor }`.
 - `limit` defaults to 50 and is capped at 100.
-- The official SDKs paginate automatically from version 4.0.
-
-## Migration
+- The official SDKs paginate automatically from version 4.0. Direct callers follow `next_cursor`:
 
 ```ts
 let cursor: string | undefined;

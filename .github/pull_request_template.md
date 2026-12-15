@@ -4,7 +4,7 @@
 
 ## What changed
 
-<!-- The notable changes as a short list. Optional extra sections that are kept in the changelog: "## Migration", "## Rollout", "## Notes". -->
+<!-- The notable changes as a short list. -->
 
 ## Visuals
 
