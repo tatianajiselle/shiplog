@@ -172,6 +172,18 @@ describe('pullRequestToEntry', () => {
     expect(entry.body.startsWith('## Intent\n\nFixes the flaky login redirect.')).toBe(true);
   });
 
+  it('keeps only intent and what changed in the body of a templated pull request', () => {
+    const entry = entryOf(
+      pullRequestToEntry(
+        pr({
+          body: '## Intent\n\nWhy.\n\n## What changed\n\n- One thing\n\n## Migration\n\nSteps.\n\n## Rollout\n\nFlag.\n\n## Notes\n\nMore.',
+        }),
+        config(),
+      ),
+    );
+    expect(entry.body).toBe('## Intent\n\nWhy.\n\n## What changed\n\n- One thing');
+  });
+
   it('warns when intent is missing and the type is unknown', () => {
     const entry = entryOf(
       pullRequestToEntry(pr({ title: 'Update things', body: '## What changed\n- x' }), config()),

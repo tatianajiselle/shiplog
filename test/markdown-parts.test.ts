@@ -65,6 +65,15 @@ describe('firstParagraph', () => {
       'Real text wraps here.',
     );
   });
+
+  it('returns only the first item of a list', () => {
+    expect(firstParagraph('- Search returns results as you type\n- Results are cached')).toBe(
+      'Search returns results as you type',
+    );
+    expect(firstParagraph('1. First step\n   wraps here.\n2. Second step')).toBe(
+      'First step wraps here.',
+    );
+  });
 });
 
 describe('truncate', () => {

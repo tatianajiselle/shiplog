@@ -103,13 +103,12 @@ audience: users
 tags: search, performance
 ```
 
-| Section                                  | Aliases                           | Becomes                                              |
-| ---------------------------------------- | --------------------------------- | ---------------------------------------------------- |
-| `## Intent`                              | Why, Motivation, Context, Problem | First paragraph is the summary; full text kept       |
-| `## What changed`                        | Changes, Summary, Description     | Entry body                                           |
-| `## Visuals`                             | Screenshots, Before after, Demo   | Slider for Before/After tables, figures for the rest |
-| `## Changelog`                           | Release notes                     | Type, stage, tags, summary and title overrides       |
-| `## Migration`, `## Rollout`, `## Notes` |                                   | Kept in the entry body                               |
+| Section           | Aliases                           | Becomes                                              |
+| ----------------- | --------------------------------- | ---------------------------------------------------- |
+| `## Intent`       | Why, Motivation, Context, Problem | First paragraph is the summary; full text kept       |
+| `## What changed` | Changes, Summary, Description     | Entry body                                           |
+| `## Visuals`      | Screenshots, Before after, Demo   | Slider for Before/After tables, figures for the rest |
+| `## Changelog`    | Release notes                     | Type, stage, tags, summary and title overrides       |
 
 Images pasted by GitHub as `<img>` tags work. Outside a table, `Before:` and `After:` labels also pair two images, or two Mermaid diagrams:
 

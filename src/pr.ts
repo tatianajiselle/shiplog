@@ -79,7 +79,6 @@ const SECTION_ALIASES = {
   changes: ['what changed', 'changes', 'summary', 'description', 'what', 'overview'],
   visuals: ['visuals', 'screenshots', 'screenshot', 'before after', 'demo', 'preview', 'media'],
   changelog: ['changelog', 'release notes', 'release note', 'shiplog'],
-  extra: ['migration', 'rollout', 'notes', 'risks', 'breaking changes'],
 } as const;
 
 type SectionKind = keyof typeof SECTION_ALIASES;
@@ -527,10 +526,6 @@ export function pullRequestToEntry(
   const bodyParts: string[] = [];
   if (intent.trim()) bodyParts.push(`## Intent\n\n${intent.trim()}`);
   if (changes) bodyParts.push(`## What changed\n\n${changes}`);
-  for (const section of byKind.get('extra') ?? []) {
-    if (section.content.trim())
-      bodyParts.push(`## ${section.heading}\n\n${section.content.trim()}`);
-  }
   const body = htmlImagesToMarkdown(bodyParts.join('\n\n'));
 
   const tags = [
