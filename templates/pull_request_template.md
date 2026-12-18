@@ -1,6 +1,6 @@
 ## Behavior change
 
-<!-- Open with a one-line headline of what behaves differently, for people or for the system. It becomes the shiplog title. Put the before and after in the next paragraph; it becomes the summary. Describe behavior, not the implementation. Write "No behavior change" for refactors, docs and tests. -->
+<!-- Open with a one-sentence headline of what behaves differently, for people or for the system. It becomes the shiplog title. Put the before and after in the next paragraph; it becomes the summary. Describe behavior, not the implementation. Write "No behavior change" for refactors, docs and tests. -->
 
 ## Why
 
