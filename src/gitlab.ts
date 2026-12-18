@@ -23,8 +23,13 @@ export function gitlabOptionsFromEnv(
   }
   const api =
     env.CI_API_V4_URL ?? `${(env.GITLAB_URL ?? 'https://gitlab.com').replace(/\/+$/, '')}/api/v4`;
-  if (env.GITLAB_TOKEN) {
-    return { api, project: resolved, token: env.GITLAB_TOKEN, tokenHeader: 'PRIVATE-TOKEN' };
+  if (env.GITLAB_PUBLISH_TOKEN) {
+    return {
+      api,
+      project: resolved,
+      token: env.GITLAB_PUBLISH_TOKEN,
+      tokenHeader: 'PRIVATE-TOKEN',
+    };
   }
   if (env.CI_JOB_TOKEN) {
     return { api, project: resolved, token: env.CI_JOB_TOKEN, tokenHeader: 'JOB-TOKEN' };
@@ -50,15 +55,6 @@ const diffSchema = z.object({
   diff: z.string().default(''),
   deleted_file: z.boolean().default(false),
 });
-
-const noteSchema = z.object({
-  id: z.number().int(),
-  body: z.string(),
-  system: z.boolean().default(false),
-  author: z.object({ id: z.number().int() }).nullish(),
-});
-
-const userSchema = z.object({ id: z.number().int() });
 
 export type GitLabMergeRequest = z.output<typeof mergeRequestSchema>;
 export type GitLabDiff = z.output<typeof diffSchema>;
@@ -139,26 +135,18 @@ export class GitLabClient {
     return url.toString();
   }
 
-  async #request(
-    method: string,
+  async #get(
     route: string,
-    options: { query?: Record<string, string>; body?: unknown } = {},
+    query: Record<string, string> = {},
   ): Promise<{ data: unknown; headers: Headers }> {
     const headers: Record<string, string> = { accept: 'application/json' };
     if (this.#options.token) {
       headers[this.#options.tokenHeader ?? 'PRIVATE-TOKEN'] = this.#options.token;
     }
-    if (options.body !== undefined) {
-      headers['content-type'] = 'application/json';
-    }
-    const label = `GitLab ${method} ${route.replace('{project}', this.#options.project)}`;
+    const label = `GitLab GET ${route.replace('{project}', this.#options.project)}`;
     let response: Response;
     try {
-      response = await this.#fetch(this.#url(route, options.query), {
-        method,
-        headers,
-        ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
-      });
+      response = await this.#fetch(this.#url(route, query), { headers });
     } catch (error) {
       throw new ShiplogError(`${label} failed`, [
         error instanceof Error ? error.message : String(error),
@@ -169,7 +157,7 @@ export class GitLabClient {
       const hints = [`HTTP ${String(response.status)}${text ? `: ${text}` : ''}`];
       if (response.status === 401 || response.status === 403 || response.status === 404) {
         hints.push(
-          'set GITLAB_TOKEN to an access token with the api scope that can read the project',
+          'set GITLAB_PUBLISH_TOKEN to an access token with the api scope that can read the project',
         );
       }
       throw new ShiplogError(`${label} failed`, hints);
@@ -186,9 +174,7 @@ export class GitLabClient {
     const items: Array<T> = [];
     let page = '1';
     while (page && items.length < limit) {
-      const { data, headers } = await this.#request('GET', route, {
-        query: { per_page: '100', ...query, page },
-      });
+      const { data, headers } = await this.#get(route, { per_page: '100', ...query, page });
       const result = z.array(schema).safeParse(data);
       if (!result.success) {
         throw new ShiplogError(`GitLab ${route}: unexpected JSON`, describeIssues(result.error));
@@ -200,7 +186,7 @@ export class GitLabClient {
   }
 
   async mergeRequest(iid: number): Promise<GitLabMergeRequest> {
-    const { data } = await this.#request('GET', `{project}/merge_requests/${String(iid)}`);
+    const { data } = await this.#get(`{project}/merge_requests/${String(iid)}`);
     const result = mergeRequestSchema.safeParse(data);
     if (!result.success) {
       throw new ShiplogError(
@@ -240,24 +226,5 @@ export class GitLabClient {
       mergeRequestSchema,
     );
     return items.find((item) => item.state === 'merged')?.iid;
-  }
-
-  async upsertNote(iid: number, body: string, marker: string): Promise<'posted' | 'updated'> {
-    const route = `{project}/merge_requests/${String(iid)}/notes`;
-    const me = await this.#request('GET', 'user').then(
-      ({ data }) => userSchema.safeParse(data).data?.id,
-      () => undefined,
-    );
-    const notes = me === undefined ? [] : await this.#list(route, noteSchema, { sort: 'asc' });
-    const mine = notes.find(
-      (note) => !note.system && note.author?.id === me && note.body.startsWith(marker),
-    );
-    const text = `${marker}\n\n${body}`;
-    if (mine) {
-      await this.#request('PUT', `${route}/${String(mine.id)}`, { body: { body: text } });
-      return 'updated';
-    }
-    await this.#request('POST', route, { body: { body: text } });
-    return 'posted';
   }
 }

@@ -4,15 +4,12 @@ import {
   fetchPullRequestDiff,
   findPullRequestForCommit,
   listMergedPullRequests,
-  upsertPullRequestComment,
 } from './github.js';
 import { GitLabClient, gitlabOptionsFromEnv } from './gitlab.js';
 import type { GhPullRequest } from './pr.js';
 
 export const HOSTS = ['github', 'gitlab'] as const;
 export type HostName = (typeof HOSTS)[number];
-
-export const PREVIEW_MARKER = '<!-- shiplog-preview -->';
 
 export interface Host {
   readonly name: HostName;
@@ -21,7 +18,6 @@ export interface Host {
   diff(number: number): Promise<string>;
   listMerged(options: { limit: number; base: string }): Promise<Array<number>>;
   findForCommit(sha: string): Promise<number | undefined>;
-  comment(number: number, body: string): Promise<'posted' | 'updated'>;
 }
 
 export function hostName(
@@ -46,7 +42,6 @@ export function githubHost(repo: string | undefined): Host {
     diff: (number) => fetchPullRequestDiff(number, repo),
     listMerged: (options) => listMergedPullRequests({ ...options, repo }),
     findForCommit: (sha) => findPullRequestForCommit(sha, repo),
-    comment: (number, body) => upsertPullRequestComment(number, body, PREVIEW_MARKER, repo),
   };
 }
 
@@ -58,7 +53,6 @@ export function gitlabHost(client: GitLabClient): Host {
     diff: (number) => client.diff(number),
     listMerged: (options) => client.listMerged(options),
     findForCommit: (sha) => client.findForCommit(sha),
-    comment: (number, body) => client.upsertNote(number, body, PREVIEW_MARKER),
   };
 }
 

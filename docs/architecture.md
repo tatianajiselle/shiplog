@@ -26,7 +26,7 @@ flowchart TD
 | `src/markdown-parts.ts`  | Plain-text summaries and truncation                                                 |
 | `src/source.ts`          | Finds and validates a pull request's `.shiplog/` file or Claude draft               |
 | `src/draft.ts`           | `shiplog draft`: runs Claude Code with the skill and the diff, checks the entry     |
-| `src/host.ts`            | One interface over GitHub and GitLab: read, diff, list, find by commit, comment     |
+| `src/host.ts`            | One interface over GitHub and GitLab: read, diff, list, find by commit              |
 | `src/github.ts`          | GitHub through the `gh` CLI                                                         |
 | `src/gitlab.ts`          | GitLab REST client; maps a merge request to the pull request shape                  |
 | `src/pr.ts`              | Converts a GitHub pull request into an entry: type, title, summary, tags, footprint |

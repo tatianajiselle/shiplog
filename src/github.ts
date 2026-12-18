@@ -104,28 +104,3 @@ export async function findPullRequestForCommit(
   const number = Number(stdout.trim());
   return Number.isInteger(number) && number > 0 ? number : undefined;
 }
-
-export async function upsertPullRequestComment(
-  number: number,
-  body: string,
-  marker: string,
-  repo: string | undefined,
-  runner: Runner = ghRunner,
-): Promise<'posted' | 'updated'> {
-  const base = `repos/${apiRepo(repo)}/issues`;
-  const ids = await runner([
-    'api',
-    '--paginate',
-    `${base}/${String(number)}/comments`,
-    '--jq',
-    `.[] | select(.user.type == "Bot" and (.body | startswith(${JSON.stringify(marker)}))) | .id`,
-  ]);
-  const id = ids.trim().split('\n')[0];
-  const text = `${marker}\n\n${body}`;
-  if (id) {
-    await runner(['api', '-X', 'PATCH', `${base}/comments/${id}`, '-f', `body=${text}`]);
-    return 'updated';
-  }
-  await runner(['api', '-X', 'POST', `${base}/${String(number)}/comments`, '-f', `body=${text}`]);
-  return 'posted';
-}

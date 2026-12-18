@@ -2,33 +2,21 @@ variables:
   SHIPLOG_BRANCH: shiplog
   SHIPLOG_VERSION: v0
 
-.shiplog:
-  image: node:22
-  before_script:
-    - npm install --global --no-audit --no-fund --loglevel=error "github:tatianajiselle/shiplog#${SHIPLOG_VERSION}"
-
-shiplog-preview:
-  extends: .shiplog
-  stage: test
-  allow_failure: true
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-  script:
-    - GITLAB_TOKEN="${SHIPLOG_PREVIEW_TOKEN:-}" shiplog preview --pr "$CI_MERGE_REQUEST_IID" --comment
-
 pages:
-  extends: .shiplog
+  image: node:22
   stage: deploy
   resource_group: shiplog
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  before_script:
+    - npm install --global --no-audit --no-fund --loglevel=error "github:tatianajiselle/shiplog#${SHIPLOG_VERSION}"
   script:
     - |
       set -euo pipefail
       tmp="$(mktemp -d)"
       data="$tmp/data"
       draft="$tmp/draft.md"
-      remote="${CI_SERVER_URL/:\/\//://oauth2:${GITLAB_TOKEN}@}/${CI_PROJECT_PATH}.git"
+      remote="${CI_SERVER_URL/:\/\//://oauth2:${GITLAB_PUBLISH_TOKEN}@}/${CI_PROJECT_PATH}.git"
       git config --global user.name "shiplog"
       git config --global user.email "shiplog@${CI_SERVER_HOST}"
       if git ls-remote --exit-code --heads "$remote" "$SHIPLOG_BRANCH" > /dev/null; then

@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { createServer } from 'node:http';
-import type { IncomingMessage, Server } from 'node:http';
+import type { Server } from 'node:http';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
@@ -24,13 +24,7 @@ const cli = path.resolve(fileURLToPath(new URL('../dist/cli.js', import.meta.url
 const run = promisify(execFile);
 const PROJECT = '/api/v4/projects/acme%2Forbit';
 
-interface Note {
-  id: number;
-  body: string;
-  author: { id: number };
-}
-
-const state = { notes: [] as Array<Note>, requests: [] as Array<string> };
+const state = { requests: [] as Array<string> };
 
 const mergeRequest = {
   iid: 3,
@@ -62,14 +56,6 @@ const diffPages = [
   ],
 ];
 
-async function body(request: IncomingMessage): Promise<{ body: string }> {
-  let text = '';
-  for await (const chunk of request) {
-    text += String(chunk);
-  }
-  return JSON.parse(text) as { body: string };
-}
-
 function route(method: string, url: URL): { status?: number; data: unknown; next?: string } {
   const page = Number(url.searchParams.get('page') ?? '1');
   const key = `${method} ${url.pathname}`;
@@ -87,10 +73,6 @@ function route(method: string, url: URL): { status?: number; data: unknown; next
       return { data: [] };
     case `GET ${PROJECT}/merge_requests`:
       return { data: [{ ...mergeRequest, iid: 5 }, mergeRequest] };
-    case 'GET /api/v4/user':
-      return { data: { id: 7 } };
-    case `GET ${PROJECT}/merge_requests/3/notes`:
-      return { data: state.notes };
     default:
       return { status: 404, data: { message: '404 Not Found' } };
   }
@@ -101,44 +83,21 @@ let api = '';
 
 beforeAll(async () => {
   server = createServer((request, response) => {
-    void (async () => {
-      const url = new URL(request.url ?? '/', 'http://localhost');
-      state.requests.push(`${request.method ?? ''} ${url.pathname}${url.search}`);
-      const send = (status: number, data: unknown, next = '') => {
-        response.writeHead(status, {
-          'content-type': 'application/json',
-          ...(next ? { 'x-next-page': next } : {}),
-        });
-        response.end(JSON.stringify(data));
-      };
-      if (request.headers['private-token'] !== 'secret') {
-        send(401, { message: '401 Unauthorized' });
-        return;
-      }
-      if (request.method === 'POST' && url.pathname === `${PROJECT}/merge_requests/3/notes`) {
-        const note = {
-          id: state.notes.length + 10,
-          body: (await body(request)).body,
-          author: { id: 7 },
-        };
-        state.notes.push(note);
-        send(201, note);
-        return;
-      }
-      const put = /\/merge_requests\/3\/notes\/(\d+)$/.exec(url.pathname);
-      if (request.method === 'PUT' && put) {
-        const note = state.notes.find((item) => String(item.id) === put[1]);
-        if (!note) {
-          send(404, {});
-          return;
-        }
-        note.body = (await body(request)).body;
-        send(200, note);
-        return;
-      }
-      const result = route(request.method ?? 'GET', url);
-      send(result.status ?? 200, result.data, result.next);
-    })();
+    const url = new URL(request.url ?? '/', 'http://localhost');
+    state.requests.push(`${request.method ?? ''} ${url.pathname}${url.search}`);
+    const send = (status: number, data: unknown, next = '') => {
+      response.writeHead(status, {
+        'content-type': 'application/json',
+        ...(next ? { 'x-next-page': next } : {}),
+      });
+      response.end(JSON.stringify(data));
+    };
+    if (request.headers['private-token'] !== 'secret') {
+      send(401, { message: '401 Unauthorized' });
+      return;
+    }
+    const result = route(request.method ?? 'GET', url);
+    send(result.status ?? 200, result.data, result.next);
   });
   await new Promise<void>((resolve) => {
     server.listen(0, '127.0.0.1', resolve);
@@ -153,7 +112,6 @@ afterAll(async () => {
 });
 
 beforeEach(() => {
-  state.notes = [{ id: 1, body: '<!-- shiplog-preview -->\n\nsomeone else', author: { id: 9 } }];
   state.requests = [];
 });
 
@@ -189,20 +147,11 @@ describe('GitLabClient', () => {
     expect(state.requests.at(-1)).toContain('target_branch=main');
   });
 
-  it('posts one preview note and then updates it', async () => {
-    expect(await client().upsertNote(3, 'first', '<!-- shiplog-preview -->')).toBe('posted');
-    expect(await client().upsertNote(3, 'second', '<!-- shiplog-preview -->')).toBe('updated');
-    expect(state.notes.map((note) => note.body)).toEqual([
-      '<!-- shiplog-preview -->\n\nsomeone else',
-      '<!-- shiplog-preview -->\n\nsecond',
-    ]);
-  });
-
   it('explains a refused token', async () => {
     const anonymous = new GitLabClient({ api, project: 'acme/orbit' });
     const error = await anonymous.mergeRequest(3).catch((error_: unknown) => error_);
     expect(error).toBeInstanceOf(ShiplogError);
-    expect((error as ShiplogError).format()).toMatch(/HTTP 401[\s\S]*GITLAB_TOKEN/);
+    expect((error as ShiplogError).format()).toMatch(/HTTP 401[\s\S]*GITLAB_PUBLISH_TOKEN/);
   });
 });
 
@@ -242,7 +191,7 @@ describe('GitLab helpers', () => {
       tokenHeader: 'JOB-TOKEN',
     });
     expect(
-      gitlabOptionsFromEnv('acme/orbit', { GITLAB_TOKEN: 'pat', CI_JOB_TOKEN: 'job' }),
+      gitlabOptionsFromEnv('acme/orbit', { GITLAB_PUBLISH_TOKEN: 'pat', CI_JOB_TOKEN: 'job' }),
     ).toEqual({
       api: 'https://gitlab.com/api/v4',
       project: 'acme/orbit',
@@ -269,7 +218,7 @@ describe('shiplog on GitLab', () => {
   const env = () => ({
     ...process.env,
     CI_API_V4_URL: api,
-    GITLAB_TOKEN: 'secret',
+    GITLAB_PUBLISH_TOKEN: 'secret',
     GITLAB_CI: 'true',
   });
 
@@ -307,29 +256,6 @@ process.stdin.on('end', () => {
     );
     expect(result.stdout).toContain('for !3');
     expect(await readFile(out, 'utf8')).toContain('title: Results show as you type.');
-  });
-
-  it('comments the preview on the merge request once', async () => {
-    const dir = await tempDir();
-    const args = [cli, 'preview', '--root', dir, '--repo', 'acme/orbit', '--pr', '3', '--comment'];
-    const first = await run('node', args, { env: env() });
-    expect(first.stderr).toContain('posted the preview comment on !3');
-    const second = await run('node', args, { env: env() });
-    expect(second.stderr).toContain('updated the preview comment on !3');
-    expect(state.notes).toHaveLength(2);
-    expect(state.notes[1]?.body).toMatch(
-      /^<!-- shiplog-preview -->\n\n## Shiplog preview for !3\n/,
-    );
-  });
-
-  it('warns but does not fail when the comment cannot be posted', async () => {
-    const dir = await tempDir();
-    const prFile = path.join(dir, 'pr.json');
-    const url = 'https://gitlab.example/acme/orbit/-/merge_requests/4';
-    await writeFile(prFile, JSON.stringify({ number: 4, title: 'x', url }));
-    const args = ['preview', '--root', dir, '--repo', 'acme/orbit', '--file', prFile, '--comment'];
-    const result = await run('node', [cli, ...args], { env: env() });
-    expect(result.stderr).toContain('could not comment on !4');
   });
 });
 

@@ -52,7 +52,7 @@ const HOST_HELP = `
   --host github|gitlab picks where pull requests are read from. The default
   is gitlab when GITLAB_CI is true, else github. GitHub uses the gh CLI.
   GitLab reads merge requests from $CI_API_V4_URL (or $GITLAB_URL, default
-  https://gitlab.com) with $GITLAB_TOKEN, and --repo takes group/name.`;
+  https://gitlab.com) with $GITLAB_PUBLISH_TOKEN, and --repo takes group/name.`;
 
 const COMMAND_HELP: Record<string, string> = {
   init: `shiplog init [--gitlab] [--force]
@@ -76,10 +76,8 @@ const COMMAND_HELP: Record<string, string> = {
   --file takes the JSON printed by
   gh pr view <n> --json number,title,url,mergedAt,mergeCommit,author,labels,files${HOST_HELP}`,
   backfill: `shiplog backfill [--limit 30] [--base main] [--repo owner/name] [--host github|gitlab]${HOST_HELP}`,
-  preview: `shiplog preview (--pr <number> | --file pr.json) [--repo owner/name] [--host github|gitlab] [--draft entry.md] [--strict] [--comment] [--format markdown|json]
-  --strict exits with status 1 when the entry has warnings.
-  --comment also posts the preview as one comment on the pull request, and
-  updates that comment on later runs. A failed post only warns.${HOST_HELP}`,
+  preview: `shiplog preview (--pr <number> | --file pr.json) [--repo owner/name] [--host github|gitlab] [--draft entry.md] [--strict] [--format markdown|json]
+  --strict exits with status 1 when the entry has warnings.${HOST_HELP}`,
   build: `shiplog build [--out site] [--base /] [--url https://example.com/shiplog] [--drafts]`,
   check: `shiplog check [--drafts]`,
   serve: `shiplog serve [--dir site] [--port 4321] [--base /]`,
@@ -133,7 +131,6 @@ const COMMAND_OPTIONS = {
     file: { type: 'string' },
     draft: { type: 'string' },
     strict: { type: 'boolean', default: false },
-    comment: { type: 'boolean', default: false },
     format: { type: 'string', default: 'markdown' },
   },
   build: {
@@ -362,7 +359,7 @@ async function run(argv: ReadonlyArray<string>): Promise<number> {
       }
       process.stdout.write(
         gitlab
-          ? `\nNext: add a masked GITLAB_TOKEN CI/CD variable (project access token, Developer role, api and write_repository scopes), then merge a merge request.\n`
+          ? `\nNext: add a masked GITLAB_PUBLISH_TOKEN CI/CD variable (project access token, Developer role, api and write_repository scopes), then merge a merge request.\n`
           : `\nNext: enable GitHub Pages with "GitHub Actions" as the source, then merge a pull request.\n`,
       );
       return 0;
@@ -489,9 +486,6 @@ async function run(argv: ReadonlyArray<string>): Promise<number> {
       }
       const source = await readSource(pr, root, str('draft'));
       const format = str('format');
-      if (bool('comment') && format !== 'markdown') {
-        throw new UsageError('--comment needs --format markdown');
-      }
       if (format === 'json') {
         const conversion = pullRequestToEntry(pr, config, { allowUnmerged: true, source });
         const payload =
@@ -514,9 +508,6 @@ async function run(argv: ReadonlyArray<string>): Promise<number> {
       }
       const { text, warnings } = previewMarkdown(pr, config, source);
       process.stdout.write(text);
-      if (bool('comment')) {
-        await postPreview(host, pr, text);
-      }
       return bool('strict') && warnings > 0 ? 1 : 0;
     }
     case 'build': {
@@ -579,17 +570,6 @@ async function run(argv: ReadonlyArray<string>): Promise<number> {
       );
       return 0;
     }
-  }
-}
-
-async function postPreview(host: () => Host, pr: GhPullRequest, text: string): Promise<void> {
-  const ref = pullRequestRef(pr);
-  try {
-    const result = await host().comment(pr.number, `## Shiplog preview for ${ref}\n\n${text}`);
-    process.stderr.write(`${green(result)} the preview comment on ${ref}\n`);
-  } catch (error) {
-    const reason = error instanceof ShiplogError ? error.format() : String(error);
-    process.stderr.write(`${yellow('warning')} could not comment on ${ref}: ${reason}\n`);
   }
 }
 
