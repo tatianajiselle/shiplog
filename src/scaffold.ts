@@ -89,7 +89,10 @@ export async function createEntry(options: NewEntryOptions): Promise<string> {
   await mkdir(options.dir, { recursive: true });
   await writeFile(
     file,
-    serializeFrontmatter(data, '## Intent\n\nWhy does this exist?\n\n## What changed\n\n- '),
+    serializeFrontmatter(
+      data,
+      '## Behavior change\n\nWhat behaves differently now?\n\n## What changed\n\n- ',
+    ),
     'utf8',
   );
   return file;

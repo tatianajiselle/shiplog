@@ -293,7 +293,7 @@ function entryLine(ctx: RenderContext, entry: Entry): string {
 function intro(ctx: RenderContext, entries: readonly Entry[]): string {
   const { config } = ctx;
   const description =
-    config.description || `Shiplog for ${config.title}: the intent behind each change.`;
+    config.description || `Shiplog for ${config.title}: what behaves differently, and since when.`;
   const span =
     entries.length > 0
       ? ` ${plural(entries.length, 'change')}, ${entries.at(-1)?.data.date ?? ''} to ${entries[0]?.data.date ?? ''}, newest first.`

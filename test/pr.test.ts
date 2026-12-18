@@ -154,14 +154,14 @@ describe('pullRequestToEntry', () => {
       },
       { src: 'https://example.com/mobile.png', alt: 'Mobile layout' },
     ]);
-    expect(entry.body).toContain('## Intent');
+    expect(entry.body).toContain('## Behavior change');
     expect(entry.body).toContain('## What changed');
     expect(entry.body).not.toContain('Testing');
     expect(entry.body).not.toContain('<!--');
     expect(entry.body).not.toContain('Changelog');
   });
 
-  it('uses the whole description as intent when no template is used', () => {
+  it('uses the whole description as the behavior change when no template is used', () => {
     const entry = entryOf(
       pullRequestToEntry(
         pr({ body: 'Fixes the flaky login redirect.\n\nDetails here.' }),
@@ -169,22 +169,63 @@ describe('pullRequestToEntry', () => {
       ),
     );
     expect(entry.data.summary).toBe('Fixes the flaky login redirect.');
-    expect(entry.body.startsWith('## Intent\n\nFixes the flaky login redirect.')).toBe(true);
+    expect(entry.body.startsWith('## Behavior change\n\nFixes the flaky login redirect.')).toBe(
+      true,
+    );
   });
 
-  it('keeps only intent and what changed in the body of a templated pull request', () => {
+  it('keeps only behavior change, why and what changed in the body of a templated pull request', () => {
     const entry = entryOf(
       pullRequestToEntry(
         pr({
-          body: '## Intent\n\nWhy.\n\n## What changed\n\n- One thing\n\n## Migration\n\nSteps.\n\n## Rollout\n\nFlag.\n\n## Notes\n\nMore.',
+          body: '## Behavior change\n\nIt works now.\n\n## Why\n\nIt did not.\n\n## What changed\n\n- One thing\n\n## Migration\n\nSteps.\n\n## Rollout\n\nFlag.\n\n## Notes\n\nMore.',
         }),
         config(),
       ),
     );
-    expect(entry.body).toBe('## Intent\n\nWhy.\n\n## What changed\n\n- One thing');
+    expect(entry.body).toBe(
+      '## Behavior change\n\nIt works now.\n\n## Why\n\nIt did not.\n\n## What changed\n\n- One thing',
+    );
+    expect(entry.data.summary).toBe('It works now.');
   });
 
-  it('warns when intent is missing and the type is unknown', () => {
+  it('reads an Intent section as the behavior change', () => {
+    const entry = entryOf(
+      pullRequestToEntry(
+        pr({ body: '## Intent\n\nIt works now.\n\n## What changed\n\n- x' }),
+        config(),
+      ),
+    );
+    expect(entry.body.startsWith('## Behavior change\n\nIt works now.')).toBe(true);
+    expect(entry.data.summary).toBe('It works now.');
+  });
+
+  it('tags "No behavior change" as internal and summarises what changed instead', () => {
+    const entry = entryOf(
+      pullRequestToEntry(
+        pr({
+          title: 'Split the parser module',
+          body: '## Behavior change\n\nNo behavior change.\n\n## What changed\n\n- The parser lives in its own module',
+        }),
+        config(),
+      ),
+    );
+    expect(entry.data.tags).toContain('internal');
+    expect(entry.data.summary).toBe('The parser lives in its own module');
+    expect(entry.body).toBe('## What changed\n\n- The parser lives in its own module');
+    expect(entry.warnings.some((warning) => warning.includes('Behavior change'))).toBe(false);
+  });
+
+  it('keeps an optional Why section and falls back to it for the summary', () => {
+    const entry = entryOf(
+      pullRequestToEntry(pr({ body: '## Why\n\nLogins kept failing.' }), config()),
+    );
+    expect(entry.data.summary).toBe('Logins kept failing.');
+    expect(entry.body).toBe('## Why\n\nLogins kept failing.');
+    expect(entry.warnings.some((warning) => warning.includes('Behavior change'))).toBe(true);
+  });
+
+  it('warns when the behavior change is missing and the type is unknown', () => {
     const entry = entryOf(
       pullRequestToEntry(pr({ title: 'Update things', body: '## What changed\n- x' }), config()),
     );
@@ -296,7 +337,7 @@ describe('pull requests without the template', () => {
       '## What changed\n\n### Welcome card\n\n- Shown on a first visit.\n\n### Degree filter\n\nA switch beside the list.',
     );
     expect(entry.data.summary).toBe('Shown on a first visit.');
-    expect(entry.warnings.some((warning) => warning.includes('Intent'))).toBe(true);
+    expect(entry.warnings.some((warning) => warning.includes('Behavior change'))).toBe(true);
   });
 });
 

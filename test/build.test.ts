@@ -82,7 +82,7 @@ describe.skipIf(!existsSync(cli))('cli', () => {
       JSON.stringify({
         number: 5,
         title: 'feat(search): instant results',
-        body: '## Intent\nFinding things should feel instant.\n\n## Changelog\n- [x] Feature',
+        body: '## Behavior change\nFinding things should feel instant.\n\n## Changelog\n- [x] Feature',
         url: 'https://github.com/acme/orbit/pull/5',
         mergedAt: '2026-12-01T10:00:00Z',
         mergeCommit: { oid: 'abcdef1234567' },
@@ -131,7 +131,7 @@ describe.skipIf(!existsSync(cli))('cli', () => {
     await expect(run('node', [cli, 'check', '--root', dir])).rejects.toMatchObject({ code: 1 });
   });
 
-  it('fails preview --strict when the intent is missing', async () => {
+  it('fails preview --strict when the behavior change is missing', async () => {
     const dir = await tempDir();
     const prFile = path.join(dir, 'pr.json');
     await writeFile(

@@ -18,7 +18,7 @@ const valid = (overrides: Record<string, string> = {}) => {
   const fields = Object.entries({ ...BASE, ...overrides }).map(
     ([key, value]) => `${key}: ${value}`,
   );
-  return `---\n${fields.join('\n')}\n---\n\n## Intent\n\nSpeed.\n`;
+  return `---\n${fields.join('\n')}\n---\n\n## Behavior change\n\nSpeed.\n`;
 };
 
 function failure(fn: () => unknown): string {

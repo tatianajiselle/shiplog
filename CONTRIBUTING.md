@@ -22,7 +22,7 @@ This runs Prettier, ESLint, the TypeScript compiler and the Vitest suite, the sa
 ## Conventions
 
 - **Commits** follow [Conventional Commits](https://www.conventionalcommits.org): `feat:`, `fix:`, `perf:`, `refactor:`, `docs:`, `test:`, `chore:`. Use `!` for breaking changes.
-- **Pull requests** use the repository template. Fill in **Intent**: shiplog dogfoods its own preview check.
+- **Pull requests** use the repository template. Fill in **Behavior change**: shiplog dogfoods its own preview check.
 - **Code** is strict TypeScript. Behavior is documented in tests and docs rather than comments.
 - **Dependencies** stay few. Open an issue before adding a runtime dependency.
 

@@ -101,7 +101,7 @@ describe('renderSite', () => {
           { diagram: { before: hostile, after: hostile }, caption: hostile },
         ],
       },
-      `## Intent\n\n${hostile}\n\n\`\`\`mermaid\n${hostile}\n\`\`\``,
+      `## Behavior change\n\n${hostile}\n\n\`\`\`mermaid\n${hostile}\n\`\`\``,
     ),
     entry('2026-11-30-older', { date: '2026-11-30', type: 'fix' }),
   ];

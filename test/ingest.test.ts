@@ -10,7 +10,7 @@ import { config, pr, tempDir } from './helpers.js';
 describe('ingestPullRequest', () => {
   it('writes a valid entry once and is idempotent', async () => {
     const dir = await tempDir();
-    const body = '## Intent\nBecause.\n\n## Changelog\n- [x] Feature\ntags: search';
+    const body = '## Behavior change\nBecause.\n\n## Changelog\n- [x] Feature\ntags: search';
     const first = await ingestPullRequest(pr({ body }), config(), dir);
     expect(first.status).toBe('created');
     const second = await ingestPullRequest(pr({ body }), config(), dir);

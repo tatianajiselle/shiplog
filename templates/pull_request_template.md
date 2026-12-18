@@ -1,6 +1,10 @@
-## Intent
+## Behavior change
 
-<!-- Why does this change exist? Describe the problem and the outcome for people or for the system, not the implementation. The first paragraph becomes the changelog summary. -->
+<!-- What behaves differently after this merges, for people or for the system? Describe the before and after, not the implementation. Write "No behavior change" for refactors, docs and tests. The first paragraph becomes the shiplog summary. -->
+
+## Why
+
+<!-- Optional. The problem or reason behind the change, or a link to the issue. Delete this section if the behavior change says enough. -->
 
 ## What changed
 
@@ -16,7 +20,7 @@
 
 ## Changelog
 
-<!-- Tick the one type that fits best. Optional lines: "stage:" (alpha, beta or ga), "audience:" (users, developers, operators; overrides the areas' audiences), "tags:" (comma separated, such as performance or internal), "summary:" (replaces the first paragraph of Intent), "title:" (replaces the PR title). Add "skip: true" or the skip-changelog label to leave this PR out. -->
+<!-- Tick the one type that fits best. Optional lines: "stage:" (alpha, beta or ga), "audience:" (users, developers, operators; overrides the areas' audiences), "tags:" (comma separated, such as performance or internal), "summary:" (replaces the first paragraph of Behavior change), "title:" (replaces the PR title). Add "skip: true" or the skip-changelog label to leave this PR out. -->
 
 - [ ] Feature
 - [ ] Bug fix

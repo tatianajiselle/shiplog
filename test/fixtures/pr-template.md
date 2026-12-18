@@ -1,6 +1,6 @@
-## Intent
+## Behavior change
 
-<!-- Why does this change exist? -->
+<!-- What behaves differently now? -->
 
 People abandon search when results take a second to show up. This makes results appear while typing so finding a project feels instant.
 

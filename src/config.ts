@@ -58,7 +58,7 @@ const ingestSchema = z.strictObject({
 export const configSchema = z.strictObject({
   $schema: z.string().optional(),
   title: z.string().trim().min(1).default('Shiplog'),
-  description: z.string().trim().default('The intent behind each change.'),
+  description: z.string().trim().default('What behaves differently, and since when.'),
   url: z.url({ protocol: /^https?$/ }).optional(),
   basePath: z.string().default('/'),
   repo: z

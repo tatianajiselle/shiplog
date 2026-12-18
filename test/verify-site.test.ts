@@ -31,7 +31,7 @@ const ENTRIES = [
       ],
       visuals: [{ before: 'media/before.png', after: 'media/after.png' }],
     },
-    '## Intent\n\nSee ![chart](media/chart.png) and [the timeline](./).\n\n```md\n[not](checked)\n```',
+    '## Behavior change\n\nSee ![chart](media/chart.png) and [the timeline](./).\n\n```md\n[not](checked)\n```',
   ),
   entry('2026-11-30-fix', { date: '2026-11-30', type: 'fix' }),
 ];

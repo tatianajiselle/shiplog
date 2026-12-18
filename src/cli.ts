@@ -15,7 +15,7 @@ import { verifySite } from './verify-site.js';
 import { VERSION } from './version.js';
 
 const HELP = `shiplog ${VERSION}
-Turn merged pull requests into a shiplog: the intent behind each change.
+Turn merged pull requests into a shiplog: what behaves differently, and since when.
 
 Usage
   shiplog <command> [options]

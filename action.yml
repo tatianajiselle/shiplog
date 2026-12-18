@@ -1,5 +1,5 @@
 name: Shiplog
-description: Turn merged pull requests into a shiplog, a site that records the intent behind each change.
+description: Turn merged pull requests into a shiplog, a site that records what behaves differently after each change.
 author: Tatiana Ensslin
 branding:
   icon: book-open
@@ -19,7 +19,7 @@ inputs:
     required: false
     default: shiplog
   strict:
-    description: In preview mode, fail the step when the entry has warnings such as a missing Intent section.
+    description: In preview mode, fail the step when the entry has warnings such as a missing Behavior change section.
     required: false
     default: 'false'
   comment:

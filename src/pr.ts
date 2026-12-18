@@ -75,7 +75,8 @@ export function parsePullRequest(input: unknown, source = 'pull request'): GhPul
 }
 
 const SECTION_ALIASES = {
-  intent: ['intent', 'why', 'motivation', 'context', 'problem', 'background'],
+  behavior: ['behavior change', 'behaviour change', 'behavior', 'behaviour', 'intent', 'impact'],
+  why: ['why', 'motivation', 'context', 'problem', 'background'],
   changes: ['what changed', 'changes', 'summary', 'description', 'what', 'overview'],
   visuals: ['visuals', 'screenshots', 'screenshot', 'before after', 'demo', 'preview', 'media'],
   changelog: ['changelog', 'release notes', 'release note', 'shiplog'],
@@ -422,6 +423,7 @@ function topLevel(filePath: string): string {
 }
 
 const PROCESS_SECTIONS = /^(test|tests|testing|how to test|test plan|checklist|verification|qa)$/;
+const NO_BEHAVIOR_CHANGE = /^(none|no behaviou?r changes?)\.?$/i;
 const FOOTER = /^\s*(?:🤖\s*)?(?:generated with\b.*|co-authored-by:.*)$/gim;
 
 function stripFooters(markdown: string): string {
@@ -474,10 +476,16 @@ export function pullRequestToEntry(
   if (directives.skip) return { kind: 'skip', reason: 'the Changelog section says skip' };
 
   const warnings = [...directives.warnings];
+  const behaviorSection = first('behavior');
+  const structured = behaviorSection !== undefined || first('changes') !== undefined;
+  const behaviorText = (behaviorSection?.content ?? preamble).trim();
+  const unchanged = NO_BEHAVIOR_CHANGE.test(behaviorText);
+  const behavior = unchanged ? '' : behaviorText;
+  const why = first('why')?.content.trim() ?? '';
   const parsedTitle = parseTitle(pr.title);
   const labelType = typeFromLabels(labels, config.ingest.labels);
   const verb = verbTrait(parsedTitle.title);
-  const internal = parsedTitle.prefixTag === INTERNAL_TAG || isInternalOnly(pr.files);
+  const internal = unchanged || parsedTitle.prefixTag === INTERNAL_TAG || isInternalOnly(pr.files);
   const derivedTags = [
     ...tagsFromLabels(labels, config.ingest.labelTags),
     ...(parsedTitle.prefixTag ? [parsedTitle.prefixTag] : []),
@@ -497,14 +505,13 @@ export function pullRequestToEntry(
     );
   }
 
-  const intentSection = first('intent');
-  const structured = intentSection !== undefined || first('changes') !== undefined;
-  const intent = intentSection?.content ?? preamble;
   const loose = structured
     ? []
     : sections.filter((section) => !classify(section) && !PROCESS_SECTIONS.test(section.key));
-  if (!intent.trim()) {
-    warnings.push('Add an "## Intent" section that explains why this change exists.');
+  if (!behaviorText) {
+    warnings.push(
+      'Add a "## Behavior change" section that says what behaves differently now, or "No behavior change".',
+    );
   }
 
   const visuals: Visual[] = (byKind.get('visuals') ?? []).flatMap((section) =>
@@ -519,12 +526,17 @@ export function pullRequestToEntry(
       .join('\n\n');
 
   const summary = truncate(
-    directives.summary ?? (firstParagraph(intent) || firstParagraph(changes) || parsedTitle.title),
+    directives.summary ??
+      (firstParagraph(behavior) ||
+        firstParagraph(changes) ||
+        firstParagraph(why) ||
+        parsedTitle.title),
     280,
   );
 
   const bodyParts: string[] = [];
-  if (intent.trim()) bodyParts.push(`## Intent\n\n${intent.trim()}`);
+  if (behavior) bodyParts.push(`## Behavior change\n\n${behavior}`);
+  if (why) bodyParts.push(`## Why\n\n${why}`);
   if (changes) bodyParts.push(`## What changed\n\n${changes}`);
   const body = htmlImagesToMarkdown(bodyParts.join('\n\n'));
 
