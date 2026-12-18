@@ -1,9 +1,9 @@
 import type { z } from 'zod';
 
 export class ShiplogError extends Error {
-  readonly details: readonly string[];
+  readonly details: ReadonlyArray<string>;
 
-  constructor(message: string, details: readonly string[] = []) {
+  constructor(message: string, details: ReadonlyArray<string> = []) {
     super(message);
     this.name = 'ShiplogError';
     this.details = details;
@@ -14,7 +14,7 @@ export class ShiplogError extends Error {
   }
 }
 
-export function describeIssues(error: z.ZodError): string[] {
+export function describeIssues(error: z.ZodError): Array<string> {
   return error.issues.map((issue) => {
     const path = issue.path.map(String).join('.');
     return path ? `${path}: ${issue.message}` : issue.message;

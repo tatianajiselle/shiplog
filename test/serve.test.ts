@@ -43,7 +43,9 @@ describe('serve', () => {
     const server = await serve({ dir, port: 0 });
     try {
       const address = server.address();
-      if (!address || typeof address === 'string') throw new Error('no address');
+      if (!address || typeof address === 'string') {
+        throw new Error('no address');
+      }
       const base = `http://127.0.0.1:${address.port}`;
       const home = await fetch(`${base}/`);
       expect(home.status).toBe(200);
@@ -57,7 +59,9 @@ describe('serve', () => {
       expect(await missing.text()).toBe('missing');
       expect((await fetch(`${base}/`, { method: 'POST' })).status).toBe(405);
     } finally {
-      await new Promise((resolve) => server.close(resolve));
+      await new Promise((resolve) => {
+        server.close(resolve);
+      });
     }
   });
 });

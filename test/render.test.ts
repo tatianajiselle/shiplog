@@ -3,8 +3,10 @@ import { parseConfig } from '../src/config.js';
 import { joinUrl, resolveAsset } from '../src/render/assets.js';
 import { escapeHtml, html, raw } from '../src/render/html.js';
 import { renderMarkdown } from '../src/render/markdown.js';
-import { renderSite, type OutputFile } from '../src/render/site.js';
-import { frontmatterSchema, type Entry, type FrontmatterInput } from '../src/schema.js';
+import { renderSite } from '../src/render/site.js';
+import type { OutputFile } from '../src/render/site.js';
+import { frontmatterSchema } from '../src/schema.js';
+import type { Entry, FrontmatterInput } from '../src/schema.js';
 
 function entry(slug: string, data: Partial<FrontmatterInput> = {}, body = ''): Entry {
   return {
@@ -22,7 +24,7 @@ function entry(slug: string, data: Partial<FrontmatterInput> = {}, body = ''): E
 }
 
 function render(
-  entries: Entry[],
+  entries: Array<Entry>,
   options: { base?: string; url?: string; config?: Record<string, unknown> } = {},
 ) {
   const files = renderSite({
@@ -110,11 +112,15 @@ describe('renderSite', () => {
     const { files } = render(entries, { url: 'https://acme.dev/log' });
     for (const file of files) {
       if (file.path === 'feed.json') {
-        const feed = JSON.parse(file.content) as { items: { content_html: string }[] };
-        for (const item of feed.items) expect(item.content_html).not.toContain('<script>');
+        const feed = JSON.parse(file.content) as { items: Array<{ content_html: string }> };
+        for (const item of feed.items) {
+          expect(item.content_html).not.toContain('<script>');
+        }
         continue;
       }
-      if (!/\.(html|xml)$/.test(file.path)) continue;
+      if (!/\.(html|xml)$/.test(file.path)) {
+        continue;
+      }
       expect(file.content, file.path).not.toContain('<script>alert(1)</script>');
     }
   });
@@ -138,7 +144,7 @@ describe('renderSite', () => {
     );
     const feed = JSON.parse(get('feed.json') ?? '{}') as {
       version: string;
-      items: { url: string }[];
+      items: Array<{ url: string }>;
     };
     expect(feed.version).toBe('https://jsonfeed.org/version/1.1');
     expect(feed.items[0]?.url).toBe('https://acme.dev/log/entries/2026-12-02-pr-9-hostile/');

@@ -8,7 +8,9 @@ type Theme = 'light' | 'dark';
 
 function effectiveTheme(): Theme {
   const chosen = root.getAttribute('data-theme');
-  if (chosen === 'light' || chosen === 'dark') return chosen;
+  if (chosen === 'light' || chosen === 'dark') {
+    return chosen;
+  }
   return darkQuery.matches ? 'dark' : 'light';
 }
 
@@ -23,7 +25,9 @@ function persistTheme(theme: Theme): boolean {
 
 function initTheme(): void {
   const button = document.querySelector<HTMLButtonElement>('.theme-toggle');
-  if (!button) return;
+  if (!button) {
+    return;
+  }
   const sync = (): void => {
     const next: Theme = effectiveTheme() === 'dark' ? 'light' : 'dark';
     button.setAttribute('aria-label', `Switch to ${next} theme`);
@@ -42,7 +46,9 @@ function initTheme(): void {
 function initCompare(): void {
   for (const range of document.querySelectorAll<HTMLInputElement>('.compare-range')) {
     const figure = range.closest<HTMLElement>('.visual-compare');
-    if (!figure) continue;
+    if (!figure) {
+      continue;
+    }
     const update = (): void => {
       figure.style.setProperty('--pos', `${range.value}%`);
       range.setAttribute('aria-valuetext', `${range.value}% before`);
@@ -56,7 +62,7 @@ const SEEN_KEY = 'shiplog-seen';
 
 interface Seen {
   readonly date: string;
-  readonly ids: readonly string[];
+  readonly ids: ReadonlyArray<string>;
 }
 
 interface Dated {
@@ -65,19 +71,25 @@ interface Dated {
 }
 
 function readSeen(value: string | null): Seen | undefined {
-  if (!value) return undefined;
+  if (!value) {
+    return undefined;
+  }
   try {
     const parsed: unknown = JSON.parse(value);
-    if (typeof parsed !== 'object' || parsed === null) return undefined;
+    if (typeof parsed !== 'object' || parsed === null) {
+      return undefined;
+    }
     const { date, ids } = parsed as { date?: unknown; ids?: unknown };
-    if (typeof date !== 'string' || !Array.isArray(ids)) return undefined;
+    if (typeof date !== 'string' || !Array.isArray(ids)) {
+      return undefined;
+    }
     return { date, ids: ids.filter((id): id is string => typeof id === 'string') };
   } catch {
     return undefined;
   }
 }
 
-function newSinceLastVisit(items: readonly Dated[]): Set<string> {
+function newSinceLastVisit(items: ReadonlyArray<Dated>): Set<string> {
   const brand = document.querySelector('.brand')?.getAttribute('href') ?? '/';
   const key = `${SEEN_KEY}:${brand}`;
   let baseline: Seen | undefined;
@@ -91,37 +103,45 @@ function newSinceLastVisit(items: readonly Dated[]): Set<string> {
     }
     const newest = items[0]?.date;
     if (newest && document.body.classList.contains('page-index')) {
-      const ids = items.filter((item) => item.date === newest).map((item) => item.id);
+      const ids = items.flatMap((item) => (item.date === newest ? [item.id] : []));
       localStorage.setItem(key, JSON.stringify({ date: newest, ids }));
     }
   } catch {
     return new Set();
   }
-  if (!baseline) return new Set();
+  if (!baseline) {
+    return new Set();
+  }
   const { date, ids } = baseline;
   return new Set(
-    items
-      .filter((item) => item.date > date || (item.date === date && !ids.includes(item.id)))
-      .map((item) => item.id),
+    items.flatMap((item) =>
+      item.date > date || (item.date === date && !ids.includes(item.id)) ? [item.id] : [],
+    ),
   );
 }
 
 function initFilterPanel(): void {
   const panel = document.querySelector<HTMLDetailsElement>('[data-filter-panel]');
-  if (!panel) return;
+  if (!panel) {
+    return;
+  }
   const narrow = window.matchMedia('(max-width: 960px)');
   const sync = (): void => {
     panel.open = !narrow.matches;
   };
   panel.querySelector('summary')?.addEventListener('click', (event) => {
-    if (!narrow.matches) event.preventDefault();
+    if (!narrow.matches) {
+      event.preventDefault();
+    }
   });
   narrow.addEventListener('change', sync);
   sync();
 
   for (const button of panel.querySelectorAll<HTMLButtonElement>('[data-facet-more]')) {
     const group = button.closest<HTMLElement>('[data-facet]');
-    if (!group) continue;
+    if (!group) {
+      continue;
+    }
     const label = button.textContent.trim();
     const toggle = (expanded: boolean): void => {
       group.toggleAttribute('data-expanded', expanded);
@@ -131,19 +151,25 @@ function initFilterPanel(): void {
     button.addEventListener('click', () => {
       toggle(!group.hasAttribute('data-expanded'));
     });
-    if (group.querySelector('.facet-extra [aria-pressed="true"]')) toggle(true);
+    if (group.querySelector('.facet-extra [aria-pressed="true"]')) {
+      toggle(true);
+    }
   }
 }
 
 function initCopyMarkdown(): void {
   for (const button of document.querySelectorAll<HTMLButtonElement>('[data-copy-markdown]')) {
     const source = button.dataset.copyMarkdown;
-    if (!source || typeof navigator.clipboard === 'undefined') continue;
+    if (!source || navigator.clipboard === undefined) {
+      continue;
+    }
     const label = button.textContent.trim();
     let text: Promise<string> | undefined;
     const load = (): Promise<string> => {
       text ??= fetch(source).then((response) => {
-        if (!response.ok) throw new Error(String(response.status));
+        if (!response.ok) {
+          throw new Error(String(response.status));
+        }
         return response.text();
       });
       return text;
@@ -179,8 +205,8 @@ function initCopyMarkdown(): void {
 interface FeedItem {
   readonly el: HTMLElement;
   readonly type: string;
-  readonly areas: readonly string[];
-  readonly audiences: readonly string[];
+  readonly areas: ReadonlyArray<string>;
+  readonly audiences: ReadonlyArray<string>;
   readonly search: string;
   readonly date: string;
   readonly fresh: boolean;
@@ -204,15 +230,20 @@ function readDate(params: URLSearchParams, key: string): string {
   return ISO_DATE.test(value) ? value : '';
 }
 
+function pad(value: number): string {
+  return String(value).padStart(2, '0');
+}
+
 function daysAgo(days: number): string {
   const date = new Date();
   date.setDate(date.getDate() - (days - 1));
-  const pad = (value: number): string => String(value).padStart(2, '0');
   return `${String(date.getFullYear())}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-function parseAreas(value: string | undefined): string[] {
-  if (!value) return [];
+function parseAreas(value: string | undefined): Array<string> {
+  if (!value) {
+    return [];
+  }
   try {
     const parsed: unknown = JSON.parse(value);
     return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string') : [];
@@ -231,13 +262,17 @@ function readList(params: URLSearchParams, key: string): Set<string> {
 }
 
 function isTyping(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
+  if (!(target instanceof HTMLElement)) {
+    return false;
+  }
   return target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
 }
 
 function initFeed(): void {
   const feed = document.querySelector<HTMLElement>('[data-feed]');
-  if (!feed) return;
+  if (!feed) {
+    return;
+  }
 
   const entries = Array.from(feed.querySelectorAll<HTMLElement>('.entry'));
   const dated = entries.map((el) => ({
@@ -245,7 +280,7 @@ function initFeed(): void {
     date: el.closest<HTMLElement>('.day')?.dataset.day ?? '',
   }));
   const fresh = newSinceLastVisit(dated);
-  const items: FeedItem[] = entries.map((el, index) => ({
+  const items: Array<FeedItem> = entries.map((el, index) => ({
     el,
     date: dated[index]?.date ?? '',
     type: el.dataset.type ?? '',
@@ -255,7 +290,9 @@ function initFeed(): void {
     fresh: fresh.has(el.id),
   }));
   for (const item of items) {
-    if (!item.fresh) continue;
+    if (!item.fresh) {
+      continue;
+    }
     const badge = document.createElement('span');
     badge.className = 'badge badge-new';
     badge.textContent = 'New';
@@ -317,7 +354,9 @@ function initFeed(): void {
     state.limit = Math.ceil((hashTarget + 1) / pageSize) * pageSize;
   }
 
-  if (search) search.value = state.query;
+  if (search) {
+    search.value = state.query;
+  }
 
   const syncDates = (): void => {
     if (fromInput) {
@@ -334,7 +373,7 @@ function initFeed(): void {
     }
   };
 
-  const matches = (item: FeedItem, tokens: readonly string[]): boolean =>
+  const matches = (item: FeedItem, tokens: ReadonlyArray<string>): boolean =>
     (state.types.size === 0 || state.types.has(item.type)) &&
     (state.areas.size === 0 || item.areas.some((area) => state.areas.has(area))) &&
     (state.audiences.size === 0 ||
@@ -344,22 +383,28 @@ function initFeed(): void {
     (state.to === '' || item.date <= state.to) &&
     tokens.every((token) => item.search.includes(token));
 
-  let matched: FeedItem[] = [];
+  let matched: Array<FeedItem> = [];
 
   const apply = (): void => {
     const tokens = state.query.toLowerCase().split(/\s+/).filter(Boolean);
     matched = items.filter((item) => matches(item, tokens));
     const visible = new Set(matched.slice(0, state.limit));
 
-    for (const item of items) item.el.hidden = !visible.has(item);
-    for (const day of days) day.hidden = day.querySelector('.entry:not([hidden])') === null;
+    for (const item of items) {
+      item.el.hidden = !visible.has(item);
+    }
+    for (const day of days) {
+      day.hidden = day.querySelector('.entry:not([hidden])') === null;
+    }
 
     const remaining = matched.length - visible.size;
     if (more) {
       more.hidden = remaining <= 0;
       more.textContent = `Show more (${String(remaining)})`;
     }
-    if (empty) empty.hidden = matched.length > 0;
+    if (empty) {
+      empty.hidden = matched.length > 0;
+    }
     if (count) {
       const noun = items.length === 1 ? 'change' : 'changes';
       count.textContent = hasFilters()
@@ -379,7 +424,9 @@ function initFeed(): void {
       active.textContent = String(selected);
     }
     for (const button of clears) {
-      if (button.closest('[data-filter-panel]')) button.hidden = !hasFilters();
+      if (button.closest('[data-filter-panel]')) {
+        button.hidden = !hasFilters();
+      }
     }
     onlyNew?.setAttribute('aria-pressed', String(state.onlyNew));
     syncDates();
@@ -389,8 +436,11 @@ function initFeed(): void {
     const url = new URL(window.location.href);
     const setParam = (key: string, values: Iterable<string>): void => {
       const list = [...values];
-      if (list.length > 0) url.searchParams.set(key, list.join(','));
-      else url.searchParams.delete(key);
+      if (list.length > 0) {
+        url.searchParams.set(key, list.join(','));
+      } else {
+        url.searchParams.delete(key);
+      }
     };
     setParam('type', state.types);
     setParam('area', state.areas);
@@ -412,8 +462,11 @@ function initFeed(): void {
     chip.addEventListener('click', () => {
       const value = chip.dataset.value ?? '';
       const set = setFor(chip.dataset.filter);
-      if (set.has(value)) set.delete(value);
-      else set.add(value);
+      if (set.has(value)) {
+        set.delete(value);
+      } else {
+        set.add(value);
+      }
       update();
     });
   }
@@ -456,8 +509,12 @@ function initFeed(): void {
   });
 
   document.addEventListener('keydown', (event) => {
-    if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) return;
-    if (isTyping(event.target) || !search) return;
+    if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) {
+      return;
+    }
+    if (isTyping(event.target) || !search) {
+      return;
+    }
     event.preventDefault();
     search.focus();
   });
@@ -479,10 +536,14 @@ function initFeed(): void {
     state.from = '';
     state.to = '';
     state.onlyNew = false;
-    if (search) search.value = '';
+    if (search) {
+      search.value = '';
+    }
     update();
   };
-  for (const button of clears) button.addEventListener('click', clearAll);
+  for (const button of clears) {
+    button.addEventListener('click', clearAll);
+  }
 
   onlyNew?.addEventListener('click', () => {
     state.onlyNew = !state.onlyNew;
@@ -498,20 +559,36 @@ function initFeed(): void {
 
 interface DiagramRenderer {
   initialize(config: Record<string, unknown>): void;
-  run(options: { nodes: HTMLElement[]; suppressErrors?: boolean }): Promise<void>;
+  run(options: { nodes: Array<HTMLElement>; suppressErrors?: boolean }): Promise<void>;
+}
+
+function isDiagramModule(value: unknown): value is { default: DiagramRenderer } {
+  if (typeof value !== 'object' || value === null || !('default' in value)) {
+    return false;
+  }
+  const renderer: unknown = value.default;
+  return (
+    typeof renderer === 'object' &&
+    renderer !== null &&
+    'initialize' in renderer &&
+    'run' in renderer &&
+    typeof renderer.initialize === 'function' &&
+    typeof renderer.run === 'function'
+  );
+}
+
+function probe(name: string): string {
+  const el = document.createElement('span');
+  el.style.color = `var(${name})`;
+  document.body.append(el);
+  const value = getComputedStyle(el).color;
+  el.remove();
+  return value;
 }
 
 function diagramTheme(): Record<string, unknown> {
   const style = getComputedStyle(document.body);
   const token = (name: string): string => style.getPropertyValue(name).trim();
-  const probe = (name: string): string => {
-    const el = document.createElement('span');
-    el.style.color = `var(${name})`;
-    document.body.append(el);
-    const value = getComputedStyle(el).color;
-    el.remove();
-    return value;
-  };
   return {
     startOnLoad: false,
     securityLevel: 'strict',
@@ -545,16 +622,24 @@ function diagramTheme(): Record<string, unknown> {
 function fitDiagramPair(pair: HTMLElement): void {
   const sides = [...pair.querySelectorAll<HTMLElement>('pre.diagram')];
   const widths = sides.map((node) => node.querySelector('svg')?.viewBox.baseVal.width ?? 0);
-  if (widths.some((width) => width === 0)) return;
+  if (widths.some((width) => width === 0)) {
+    return;
+  }
   const chrome = sides.reduce(
     (sum, node) => {
       const style = getComputedStyle(node);
-      return sum + parseFloat(style.paddingLeft) + parseFloat(style.paddingRight) + 2;
+      return sum + Number.parseFloat(style.paddingLeft) + Number.parseFloat(style.paddingRight) + 2;
     },
-    parseFloat(getComputedStyle(pair).columnGap) || 0,
+    Number.parseFloat(getComputedStyle(pair).columnGap) || 0,
   );
   const needed = widths.reduce((sum, width) => sum + width, chrome);
   pair.classList.toggle('diagram-pair-stacked', needed > pair.clientWidth);
+}
+
+function fallback(list: ReadonlyArray<HTMLElement>): void {
+  for (const node of list) {
+    node.classList.add('diagram-fallback');
+  }
 }
 
 async function initDiagrams(): Promise<void> {
@@ -562,19 +647,24 @@ async function initDiagrams(): Promise<void> {
   const script = document
     .querySelector<HTMLMetaElement>('meta[name="shiplog-diagrams"]')
     ?.content.trim();
-  const fallback = (list: readonly HTMLElement[]): void => {
-    for (const node of list) node.classList.add('diagram-fallback');
-  };
-  if (nodes.length === 0) return;
+  if (nodes.length === 0) {
+    return;
+  }
   if (!script) {
     fallback(nodes);
     return;
   }
-  for (const node of nodes) node.dataset.source = node.textContent;
+  for (const node of nodes) {
+    node.dataset.source = node.textContent;
+  }
 
   let renderer: DiagramRenderer;
   try {
-    const loaded = (await import(script)) as { default: DiagramRenderer };
+    const loaded: unknown = await import(script);
+    if (!isDiagramModule(loaded)) {
+      fallback(nodes);
+      return;
+    }
     renderer = loaded.default;
   } catch {
     fallback(nodes);
@@ -583,8 +673,10 @@ async function initDiagrams(): Promise<void> {
 
   const drawn = new Set<HTMLElement>();
   let queued = Promise.resolve();
-  const draw = (batch: HTMLElement[]): void => {
-    if (batch.length === 0) return;
+  const draw = (batch: Array<HTMLElement>): void => {
+    if (batch.length === 0) {
+      return;
+    }
     queued = queued.then(async () => {
       renderer.initialize(diagramTheme());
       for (const node of batch) {
@@ -596,24 +688,34 @@ async function initDiagrams(): Promise<void> {
         const rendered = node.querySelector('svg') !== null;
         node.classList.toggle('diagram-rendered', rendered);
         node.classList.toggle('diagram-fallback', !rendered);
-        if (!rendered) node.textContent = node.dataset.source ?? '';
+        if (!rendered) {
+          node.textContent = node.dataset.source ?? '';
+        }
       }
       for (const pair of new Set(batch.map((node) => node.closest<HTMLElement>('.diagram-pair')))) {
-        if (pair) fitDiagramPair(pair);
+        if (pair) {
+          fitDiagramPair(pair);
+        }
       }
     });
   };
 
   const pairs = new ResizeObserver((records) => {
-    for (const record of records) fitDiagramPair(record.target as HTMLElement);
+    for (const record of records) {
+      if (record.target instanceof HTMLElement) {
+        fitDiagramPair(record.target);
+      }
+    }
   });
-  for (const pair of document.querySelectorAll<HTMLElement>('.diagram-pair')) pairs.observe(pair);
+  for (const pair of document.querySelectorAll<HTMLElement>('.diagram-pair')) {
+    pairs.observe(pair);
+  }
 
   const observer = new IntersectionObserver(
     (records) => {
-      const batch = records
-        .filter((record) => record.isIntersecting)
-        .map((record) => record.target as HTMLElement);
+      const batch = records.flatMap((record) =>
+        record.isIntersecting && record.target instanceof HTMLElement ? [record.target] : [],
+      );
       for (const node of batch) {
         observer.unobserve(node);
         drawn.add(node);
@@ -622,14 +724,18 @@ async function initDiagrams(): Promise<void> {
     },
     { rootMargin: '600px 0px' },
   );
-  for (const node of nodes) observer.observe(node);
+  for (const node of nodes) {
+    observer.observe(node);
+  }
 
   const redraw = (): void => {
     draw([...drawn]);
   };
   new MutationObserver(redraw).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
   darkQuery.addEventListener('change', () => {
-    if (!root.hasAttribute('data-theme')) redraw();
+    if (!root.hasAttribute('data-theme')) {
+      redraw();
+    }
   });
 }
 

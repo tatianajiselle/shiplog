@@ -2,7 +2,8 @@ import { readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { loadEntries } from '../src/entries.js';
-import { fetchPullRequest, listMergedPullRequests, type Runner } from '../src/github.js';
+import { fetchPullRequest, listMergedPullRequests } from '../src/github.js';
+import type { Runner } from '../src/github.js';
 import { findEntryForPr, ingestPullRequest } from '../src/ingest.js';
 import { createEntry, init } from '../src/scaffold.js';
 import { config, pr, tempDir } from './helpers.js';
@@ -37,7 +38,9 @@ describe('ingestPullRequest', () => {
   it('finds entries by frontmatter when the filename was changed by hand', async () => {
     const dir = await tempDir();
     const result = await ingestPullRequest(pr(), config(), dir);
-    if (result.status === 'skipped') throw new Error('unexpected skip');
+    if (result.status === 'skipped') {
+      throw new Error('unexpected skip');
+    }
     const renamed = path.join(dir, 'renamed.md');
     await writeFile(renamed, await readFile(result.file, 'utf8'));
     await writeFile(result.file, 'broken');
@@ -61,7 +64,7 @@ describe('ingestPullRequest', () => {
 
 describe('github', () => {
   it('requests the fields it needs and parses the result', async () => {
-    const calls: (readonly string[])[] = [];
+    const calls: Array<ReadonlyArray<string>> = [];
     const runner: Runner = (args) => {
       calls.push(args);
       return Promise.resolve(

@@ -1,6 +1,7 @@
 import type { Entry } from '../schema.js';
 import { formatDay, plural } from './format.js';
-import { html, type SafeHtml } from './html.js';
+import { html } from './html.js';
+import type { SafeHtml } from './html.js';
 
 export const ACTIVITY_WEEKS = 12;
 
@@ -20,15 +21,17 @@ export interface WeekBucket {
 }
 
 export function weeklyActivity(
-  entries: readonly Entry[],
+  entries: ReadonlyArray<Entry>,
   end: string,
   weeks = ACTIVITY_WEEKS,
-): WeekBucket[] {
+): Array<WeekBucket> {
   const last = dayNumber(end);
   const counts = new Array<number>(weeks).fill(0);
   for (const entry of entries) {
     const back = Math.floor((last - dayNumber(entry.data.date)) / 7);
-    if (back >= 0 && back < weeks) counts[weeks - 1 - back] = (counts[weeks - 1 - back] ?? 0) + 1;
+    if (back >= 0 && back < weeks) {
+      counts[weeks - 1 - back] = (counts[weeks - 1 - back] ?? 0) + 1;
+    }
   }
   return counts.map((count, index) => ({
     start: isoFromDayNumber(last - (weeks - 1 - index) * 7 - 6),
@@ -37,7 +40,7 @@ export function weeklyActivity(
 }
 
 export function activityChart(
-  buckets: readonly WeekBucket[],
+  buckets: ReadonlyArray<WeekBucket>,
   options: { color?: string; size?: 'small' | 'large' } = {},
 ): SafeHtml {
   const size = options.size ?? 'small';

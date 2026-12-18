@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { cp, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readdir, readFile, symlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -40,6 +40,18 @@ describe('buildSite', () => {
     expect((await readdir(path.join(out, 'media'))).some((name) => name.startsWith('.'))).toBe(
       false,
     );
+  });
+
+  it('refuses to copy symbolic links from media into the site', async () => {
+    const dir = await tempDir();
+    await cp(examples, path.join(dir, 'project'), { recursive: true });
+    const secret = path.join(dir, 'secret.txt');
+    await writeFile(secret, 'not for publishing');
+    await symlink(secret, path.join(dir, 'project', 'changelog', 'media', 'logo.png'));
+    await expect(
+      buildSite({ root: path.join(dir, 'project'), out: path.join(dir, 'site'), assets }),
+    ).rejects.toThrow(/logo\.png is a symbolic link/);
+    expect(existsSync(path.join(dir, 'site', 'media', 'logo.png'))).toBe(false);
   });
 
   it('rebuilds over its own output but refuses foreign or dangerous directories', async () => {

@@ -3,7 +3,8 @@ import { changelogApiSchema } from '../src/api.js';
 import { parseConfig } from '../src/config.js';
 import { rebaseMarkdown, shiftHeadings } from '../src/render/agents.js';
 import { renderSite } from '../src/render/site.js';
-import { frontmatterSchema, type Entry, type FrontmatterInput } from '../src/schema.js';
+import { frontmatterSchema } from '../src/schema.js';
+import type { Entry, FrontmatterInput } from '../src/schema.js';
 
 function entry(slug: string, data: Partial<FrontmatterInput> = {}, body = ''): Entry {
   return {
@@ -30,7 +31,7 @@ const CONFIG = {
   ],
 };
 
-function render(entries: Entry[], options: { base?: string; url?: string } = {}) {
+function render(entries: Array<Entry>, options: { base?: string; url?: string } = {}) {
   const files = renderSite({
     entries,
     config: parseConfig(CONFIG),
@@ -41,7 +42,9 @@ function render(entries: Entry[], options: { base?: string; url?: string } = {})
   });
   const get = (path: string) => {
     const file = files.find((candidate) => candidate.path === path);
-    if (!file) throw new Error(`missing ${path}`);
+    if (!file) {
+      throw new Error(`missing ${path}`);
+    }
     return file.content;
   };
   return { files, get };
