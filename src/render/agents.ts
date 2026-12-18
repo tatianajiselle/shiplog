@@ -291,7 +291,8 @@ function entryLine(ctx: RenderContext, entry: Entry): string {
 
 function intro(ctx: RenderContext, entries: ReadonlyArray<Entry>): string {
   const { config } = ctx;
-  const description = config.description || `Changelog for ${config.title}.`;
+  const description =
+    config.description || `Shiplog for ${config.title}: what behaves differently, and since when.`;
   const span =
     entries.length > 0
       ? ` ${plural(entries.length, 'change')}, ${entries.at(-1)?.data.date ?? ''} to ${entries[0]?.data.date ?? ''}, newest first.`
@@ -308,7 +309,7 @@ export function llmsTxt(
   const sections = [
     intro(ctx, entries),
     [
-      `Each change has a type (${types}), a summary of why it matters, the subsystems it touched, and a Markdown copy at the link below.`,
+      `Each change has a type (${types}), a one-line summary of what behaves differently, the subsystems it touched, and a Markdown copy at the link below.`,
       ctx.views.audiences
         ? `Audience says who notices a change: ${Object.values(AUDIENCE_LABELS).join(', ')}, or none for internal work.`
         : '',

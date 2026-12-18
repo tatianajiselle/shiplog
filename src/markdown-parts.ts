@@ -81,14 +81,38 @@ export function truncate(text: string, max: number): string {
   return `${(space > max * 0.6 ? cut.slice(0, space) : cut).replace(/[\s,;:.-]+$/, '')}…`;
 }
 
+const LIST_ITEM = /^\s*(?:[-*+]|\d+[.)])\s+/;
+
+function firstListItem(block: string): string {
+  const [head = '', ...rest] = block.split(/\r?\n/);
+  const next = rest.findIndex((line) => LIST_ITEM.test(line));
+  return [head, ...(next === -1 ? rest : rest.slice(0, next))].join('\n');
+}
+
 export function firstParagraph(markdown: string): string {
   for (const block of markdown.split(/\r?\n\s*\r?\n/)) {
-    const text = toPlainText(block.replaceAll(/^\s{0,3}#{1,6}\s.*$/gm, ''));
+    const content = block.replaceAll(/^\s{0,3}#{1,6}\s.*$/gm, '').trim();
+    const text = toPlainText(LIST_ITEM.test(content) ? firstListItem(content) : content);
     if (text) {
       return text;
     }
   }
   return '';
+}
+
+export function splitFirstParagraph(markdown: string): { first: string; rest: string } {
+  const blocks = markdown.split(/\r?\n\s*\r?\n/);
+  const index = blocks.findIndex((block) => firstParagraph(block));
+  if (index === -1) {
+    return { first: '', rest: '' };
+  }
+  return {
+    first: firstParagraph(blocks[index] ?? ''),
+    rest: blocks
+      .slice(index + 1)
+      .join('\n\n')
+      .trim(),
+  };
 }
 
 export function normalizeHeading(heading: string): string {

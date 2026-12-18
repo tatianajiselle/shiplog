@@ -24,7 +24,11 @@ footprint:
     deletions: 41
 ---
 
-## Intent
+## Behavior change
+
+Empty projects, boards and inboxes now explain what belongs there and offer the one action that fills them.
+
+## Why
 
 New users were landing on blank screens with no next step. An empty state is the best moment to teach the product.
 

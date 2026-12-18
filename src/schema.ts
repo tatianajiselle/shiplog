@@ -136,6 +136,7 @@ export const frontmatterSchema = z.strictObject({
     .strictObject({
       number: z.number().int().positive(),
       url: z.url({ protocol: /^https?$/ }),
+      title: z.string().trim().min(1).max(200).optional(),
     })
     .optional(),
   commit: z

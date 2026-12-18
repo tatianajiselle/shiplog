@@ -20,7 +20,11 @@ footprint:
     deletions: 22
 ---
 
-## Intent
+## Behavior change
+
+List endpoints under /v1/tasks return at most 100 items per page and a cursor. Clients that expected every task in one response need to follow the cursor.
+
+## Why
 
 Unbounded list responses were the top cause of API timeouts and memory spikes. A hard page size protects every customer's latency, including the ones sending the large requests.
 
@@ -28,9 +32,7 @@ Unbounded list responses were the top cause of API timeouts and memory spikes. A
 
 - `GET /v1/tasks` and `GET /v1/projects/{id}/tasks` return `{ data, next_cursor }`.
 - `limit` defaults to 50 and is capped at 100.
-- The official SDKs paginate automatically from version 4.0.
-
-## Migration
+- The official SDKs paginate automatically from version 4.0. Direct callers follow `next_cursor`:
 
 ```ts
 let cursor: string | undefined;

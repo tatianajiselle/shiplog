@@ -4,6 +4,7 @@ import type { AreaConfig, Config } from './config.js';
 import { describeIssues, ShiplogError } from './errors.js';
 import {
   firstParagraph,
+  splitFirstParagraph,
   htmlImagesToMarkdown,
   splitSections,
   stripComments,
@@ -69,14 +70,17 @@ export function parsePullRequest(input: unknown, source = 'pull request'): GhPul
   return result.data;
 }
 
-type SectionKind = 'intent' | 'changes' | 'visuals' | 'changelog' | 'extra';
+type SectionKind = 'behavior' | 'why' | 'changes' | 'visuals' | 'changelog';
 
 const SECTION_ALIASES: ReadonlyArray<readonly [SectionKind, ReadonlyArray<string>]> = [
-  ['intent', ['intent', 'why', 'motivation', 'context', 'problem', 'background']],
+  [
+    'behavior',
+    ['behavior change', 'behaviour change', 'behavior', 'behaviour', 'intent', 'impact'],
+  ],
+  ['why', ['why', 'motivation', 'context', 'problem', 'background']],
   ['changes', ['what changed', 'changes', 'summary', 'description', 'what', 'overview']],
   ['visuals', ['visuals', 'screenshots', 'screenshot', 'before after', 'demo', 'preview', 'media']],
   ['changelog', ['changelog', 'release notes', 'release note', 'shiplog']],
-  ['extra', ['migration', 'rollout', 'notes', 'risks', 'breaking changes']],
 ];
 
 function classify(section: Section): SectionKind | undefined {
@@ -439,6 +443,8 @@ function topLevel(filePath: string): string {
 }
 
 const PROCESS_SECTIONS = /^(test|tests|testing|how to test|test plan|checklist|verification|qa)$/;
+const HEADLINE_MAX = 120;
+const NO_BEHAVIOR_CHANGE = /^(none|no behaviou?r changes?)\.?$/i;
 const FOOTER = /^\s*(?:🤖\s*)?(?:generated with\b.*|co-authored-by:.*)$/gim;
 
 function stripFooters(markdown: string): string {
@@ -497,10 +503,16 @@ export function pullRequestToEntry(
   }
 
   const warnings = [...directives.warnings];
+  const behaviorSection = first('behavior');
+  const structured = behaviorSection !== undefined || first('changes') !== undefined;
+  const behaviorText = (behaviorSection?.content ?? preamble).trim();
+  const unchanged = NO_BEHAVIOR_CHANGE.test(behaviorText);
+  const behavior = unchanged ? '' : behaviorText;
+  const why = first('why')?.content.trim() ?? '';
   const parsedTitle = parseTitle(pr.title);
   const labelType = typeFromLabels(labels, config.ingest.labels);
   const verb = verbTrait(parsedTitle.title);
-  const internal = parsedTitle.prefixTag === INTERNAL_TAG || isInternalOnly(pr.files);
+  const internal = unchanged || parsedTitle.prefixTag === INTERNAL_TAG || isInternalOnly(pr.files);
   const derivedTags = [
     ...tagsFromLabels(labels, config.ingest.labelTags),
     ...(parsedTitle.prefixTag ? [parsedTitle.prefixTag] : []),
@@ -522,14 +534,13 @@ export function pullRequestToEntry(
     );
   }
 
-  const intentSection = first('intent');
-  const structured = intentSection !== undefined || first('changes') !== undefined;
-  const intent = intentSection?.content ?? preamble;
   const loose = structured
     ? []
     : sections.filter((section) => !classify(section) && !PROCESS_SECTIONS.test(section.key));
-  if (!intent.trim()) {
-    warnings.push('Add an "## Intent" section that explains why this change exists.');
+  if (!behaviorText) {
+    warnings.push(
+      'Add a "## Behavior change" section that says what behaves differently now, or "No behavior change".',
+    );
   }
 
   const visuals: Array<Visual> = (byKind.get('visuals') ?? []).flatMap((section) =>
@@ -543,22 +554,34 @@ export function pullRequestToEntry(
       .map((section) => `### ${section.heading}\n\n${section.content.trim()}`)
       .join('\n\n');
 
+  const lead = splitFirstParagraph(behavior);
+  const headline = lead.first.length <= HEADLINE_MAX ? lead.first.replace(/\.$/, '') : '';
+  if (lead.first && !headline && !directives.title) {
+    warnings.push(
+      `Open "## Behavior change" with a one-line headline under ${String(HEADLINE_MAX)} characters. It becomes the entry title, so the PR title is used for now.`,
+    );
+  }
+  const detail = headline ? lead.rest : behavior;
+  const title = truncate(directives.title ?? (headline || parsedTitle.title), 160);
+
   const summary = truncate(
-    directives.summary ?? (firstParagraph(intent) || firstParagraph(changes) || parsedTitle.title),
+    directives.summary ??
+      (firstParagraph(detail) ||
+        firstParagraph(changes) ||
+        firstParagraph(why) ||
+        parsedTitle.title),
     280,
   );
 
   const bodyParts: Array<string> = [];
-  if (intent.trim()) {
-    bodyParts.push(`## Intent\n\n${intent.trim()}`);
+  if (detail) {
+    bodyParts.push(`## Behavior change\n\n${detail}`);
+  }
+  if (why) {
+    bodyParts.push(`## Why\n\n${why}`);
   }
   if (changes) {
     bodyParts.push(`## What changed\n\n${changes}`);
-  }
-  for (const section of byKind.get('extra') ?? []) {
-    if (section.content.trim()) {
-      bodyParts.push(`## ${section.heading}\n\n${section.content.trim()}`);
-    }
   }
   const body = htmlImagesToMarkdown(bodyParts.join('\n\n'));
 
@@ -573,7 +596,6 @@ export function pullRequestToEntry(
     .slice(0, 8);
   const author = pr.author?.login.replace(/^app\//, '');
   const date = (pr.mergedAt ?? options.today ?? new Date().toISOString()).slice(0, 10);
-  const title = truncate(directives.title ?? parsedTitle.title, 160);
 
   const candidate = {
     title,
@@ -584,7 +606,7 @@ export function pullRequestToEntry(
     summary,
     tags,
     authors: author ? [author] : [],
-    pr: { number: pr.number, url: pr.url },
+    pr: { number: pr.number, url: pr.url, title: truncate(parsedTitle.title, 200) },
     ...(pr.mergeCommit?.oid ? { commit: pr.mergeCommit.oid.slice(0, 12) } : {}),
     footprint: computeFootprint(pr.files, config.areas),
     visuals,

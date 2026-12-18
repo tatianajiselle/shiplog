@@ -9,7 +9,7 @@ npm ci
 npm run dev
 ```
 
-You need Node.js 20 or newer. `npm run dev` builds the CLI and serves the demo changelog from `examples/` at http://localhost:4321.
+You need Node.js 20 or newer. `npm run dev` builds the CLI and serves the demo shiplog from `examples/` at http://localhost:4321.
 
 ## Before you open a pull request
 
@@ -22,7 +22,7 @@ This runs Prettier, Oxlint with `@cloudflare/oxlint-config`, the TypeScript comp
 ## Conventions
 
 - **Commits** follow [Conventional Commits](https://www.conventionalcommits.org): `feat:`, `fix:`, `perf:`, `refactor:`, `docs:`, `test:`, `chore:`. Use `!` for breaking changes.
-- **Pull requests** use the repository template. Fill in **Intent**: shiplog dogfoods its own preview check.
+- **Pull requests** use the repository template. Fill in **Behavior change**: shiplog dogfoods its own preview check.
 - **Code** is strict TypeScript. Behavior is documented in tests and docs rather than comments.
 - **Dependencies** stay few. Open an issue before adding a runtime dependency.
 

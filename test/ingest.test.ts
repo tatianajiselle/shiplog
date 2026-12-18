@@ -11,7 +11,7 @@ import { config, pr, tempDir } from './helpers.js';
 describe('ingestPullRequest', () => {
   it('writes a valid entry once and is idempotent', async () => {
     const dir = await tempDir();
-    const body = '## Intent\nBecause.\n\n## Changelog\n- [x] Feature\ntags: search';
+    const body = '## Behavior change\nBecause.\n\n## Changelog\n- [x] Feature\ntags: search';
     const first = await ingestPullRequest(pr({ body }), config(), dir);
     expect(first.status).toBe('created');
     const second = await ingestPullRequest(pr({ body }), config(), dir);
@@ -108,6 +108,35 @@ describe('scaffold', () => {
     expect(second.every((result) => result.status === 'exists')).toBe(true);
     expect(await readFile(path.join(dir, 'shiplog.config.json'), 'utf8')).toBe('{"title":"Mine"}');
     expect((await init(dir, true)).some((result) => result.status === 'overwritten')).toBe(true);
+  });
+
+  it('installs the generate-shiplog skill and points AGENTS.md at it once', async () => {
+    const dir = await tempDir();
+    await writeFile(path.join(dir, 'AGENTS.md'), '# Agents\n\nBe kind.');
+    const results = await init(dir);
+    expect(results).toContainEqual({ file: 'AGENTS.md', status: 'updated' });
+    const skill = await readFile(
+      path.join(dir, '.claude', 'skills', 'generate-shiplog', 'SKILL.md'),
+      'utf8',
+    );
+    expect(skill).toMatch(/^---\nname: generate-shiplog\n/);
+    const agents = await readFile(path.join(dir, 'AGENTS.md'), 'utf8');
+    expect(agents.startsWith('# Agents\n\nBe kind.\n\n## Shiplog')).toBe(true);
+    expect(await init(dir)).toContainEqual({ file: 'AGENTS.md', status: 'exists' });
+    expect(await readFile(path.join(dir, 'AGENTS.md'), 'utf8')).toBe(agents);
+  });
+
+  it('keeps the dogfooded skill in step with the shipped one', async () => {
+    const root = path.resolve(import.meta.dirname, '..');
+    const shipped = await readFile(
+      path.join(root, 'templates', 'skills', 'generate-shiplog', 'SKILL.md'),
+      'utf8',
+    );
+    const local = await readFile(
+      path.join(root, '.claude', 'skills', 'generate-shiplog', 'SKILL.md'),
+      'utf8',
+    );
+    expect(local).toBe(shipped);
   });
 
   it('creates a hand-written entry that validates', async () => {

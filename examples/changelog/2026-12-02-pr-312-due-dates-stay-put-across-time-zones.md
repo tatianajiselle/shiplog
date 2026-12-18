@@ -24,7 +24,11 @@ footprint:
     deletions: 52
 ---
 
-## Intent
+## Behavior change
+
+Due dates no longer move by a day when you travel or change your time zone. A date you pick is now stored as a date, not as midnight in your local time.
+
+## Why
 
 A due date is a calendar day, not a moment in time. Storing it as a timestamp meant anyone west of the person who set it saw the previous day.
 

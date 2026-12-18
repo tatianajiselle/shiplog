@@ -20,7 +20,11 @@ footprint:
     deletions: 4
 ---
 
-## Intent
+## Behavior change
+
+Every package now uses the same reusable lint, test and build workflow, cutting median CI time from 14 to 6 minutes.
+
+## Why
 
 Eleven nearly identical workflow files had drifted apart, and fixing CI meant fixing it eleven times. One reusable workflow keeps every package on the same checks.
 

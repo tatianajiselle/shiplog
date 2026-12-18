@@ -94,7 +94,7 @@ describe.skipIf(!existsSync(cli))('cli', () => {
       JSON.stringify({
         number: 5,
         title: 'feat(search): instant results',
-        body: '## Intent\nFinding things should feel instant.\n\n## Changelog\n- [x] Feature',
+        body: '## Behavior change\nFinding things should feel instant.\n\n## Changelog\n- [x] Feature',
         url: 'https://github.com/acme/orbit/pull/5',
         mergedAt: '2026-12-01T10:00:00Z',
         mergeCommit: { oid: 'abcdef1234567' },
@@ -113,10 +113,12 @@ describe.skipIf(!existsSync(cli))('cli', () => {
       prFile,
       '--strict',
     ]);
-    expect(preview.stdout).toContain('**Instant results**');
+    expect(preview.stdout).toContain('**Finding things should feel instant**');
 
     const ingest = await run('node', [cli, 'ingest', '--root', dir, '--file', prFile]);
-    expect(ingest.stdout).toMatch(/created .*2026-12-01-pr-5-instant-results\.md/);
+    expect(ingest.stdout).toMatch(
+      /created .*2026-12-01-pr-5-finding-things-should-feel-instant\.md/,
+    );
     expect((await run('node', [cli, 'ingest', '--root', dir, '--file', prFile])).stdout).toMatch(
       /skipped/,
     );
@@ -126,9 +128,15 @@ describe.skipIf(!existsSync(cli))('cli', () => {
     expect(checked).toContain('no broken links');
     const out = path.join(dir, 'site');
     await run('node', [cli, 'build', '--root', dir, '--out', out]);
-    expect(await readFile(path.join(out, 'index.html'), 'utf8')).toContain('Instant results');
+    expect(await readFile(path.join(out, 'index.html'), 'utf8')).toContain(
+      'Finding things should feel instant',
+    );
 
-    const entryFile = path.join(dir, 'changelog', '2026-12-01-pr-5-instant-results.md');
+    const entryFile = path.join(
+      dir,
+      'changelog',
+      '2026-12-01-pr-5-finding-things-should-feel-instant.md',
+    );
     const original = await readFile(entryFile, 'utf8');
     await writeFile(entryFile, `${original}\n![missing](media/missing.png)\n`);
     const failure = await run('node', [cli, 'check', '--root', dir]).then(
@@ -143,7 +151,7 @@ describe.skipIf(!existsSync(cli))('cli', () => {
     await expect(run('node', [cli, 'check', '--root', dir])).rejects.toMatchObject({ code: 1 });
   });
 
-  it('fails preview --strict when the intent is missing', async () => {
+  it('fails preview --strict when the behavior change is missing', async () => {
     const dir = await tempDir();
     const prFile = path.join(dir, 'pr.json');
     await writeFile(

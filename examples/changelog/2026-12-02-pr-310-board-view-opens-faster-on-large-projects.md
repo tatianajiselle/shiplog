@@ -29,7 +29,11 @@ visuals:
     caption: Median time to interactive on a 1,240-card board went from 3.1 s to 0.9 s.
 ---
 
-## Intent
+## Behavior change
+
+Boards with more than a thousand cards now render in under a second by virtualizing columns and streaming cards in the order you'll see them.
+
+## Why
 
 Large boards are where the most active teams live, and they were the slowest screen in the product. Speed here is a retention problem, not a nice-to-have.
 

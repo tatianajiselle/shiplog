@@ -409,7 +409,9 @@ export function factList(ctx: RenderContext, entry: Entry): SafeHtml {
   if (data.pr) {
     facts.push({
       label: 'Pull request',
-      value: html`<a href="${data.pr.url}">#${data.pr.number}</a>`,
+      value: data.pr.title
+        ? html`<a href="${data.pr.url}">#${data.pr.number}</a> ${data.pr.title}`
+        : html`<a href="${data.pr.url}">#${data.pr.number}</a>`,
     });
   }
   if (data.commit) {

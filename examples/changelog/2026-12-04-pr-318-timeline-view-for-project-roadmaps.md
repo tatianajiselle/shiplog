@@ -34,7 +34,11 @@ visuals:
     caption: The same project, before and after. Drag to compare.
 ---
 
-## Intent
+## Behavior change
+
+Projects can now be viewed as a timeline, so dependencies and slipping dates are visible at a glance instead of buried in a list.
+
+## Why
 
 Teams told us the list view hides the thing they care about most during a launch: **what is about to slip and what it will drag with it**. A timeline makes overlap, dependencies and today's position obvious without opening each task.
 
@@ -44,7 +48,4 @@ Teams told us the list view hides the thing they care about most during a launch
 - Tasks with a start and due date render as bars; dependencies draw connectors.
 - A "Today" marker anchors the view and scrolls into place on open.
 - Dragging a bar edge updates the due date with an undo toast.
-
-## Rollout
-
-Behind the `timeline_view` flag for workspaces on the beta channel. We are watching drag-to-reschedule error rates before turning it on for everyone.
+- Available to workspaces on the beta channel.

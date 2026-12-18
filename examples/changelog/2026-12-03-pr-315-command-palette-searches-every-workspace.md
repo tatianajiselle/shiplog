@@ -29,7 +29,11 @@ visuals:
     caption: Results are grouped by workspace, with the best match preselected.
 ---
 
-## Intent
+## Behavior change
+
+Press ⌘K once to find any task, project or doc in every workspace you belong to, grouped by workspace and ranked by recency.
+
+## Why
 
 People in more than one workspace were switching back and forth just to search. Search should follow the person, not the workspace they happen to have open.
 

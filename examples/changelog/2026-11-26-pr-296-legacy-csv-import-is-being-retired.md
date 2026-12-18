@@ -20,7 +20,11 @@ footprint:
     deletions: 9
 ---
 
-## Intent
+## Behavior change
+
+The old CSV importer will be removed on January 31, 2027. The new importer handles the same files, maps columns automatically and can be undone.
+
+## Why
 
 Two importers meant two sets of bugs. Every fix lands in the new importer, so the old one is now the worse choice for everyone still using it.
 

@@ -1,17 +1,20 @@
 # shiplog
 
-**An intent-first changelog, generated from merged pull requests.**
+**What behaves differently, and since when.**
 
-Commit logs say _what_ changed. shiplog records _why_. Every pull request that merges to `main` becomes a changelog entry with the intent behind it, a before/after slider for anything visual, and a footprint of the parts of the system it touched. The result is a fast static site, in light mode and a violet dark mode, with bundled open-licensed fonts, that anyone on the team can scan to see what shipped and why it mattered.
+A **changelog** is the log of the code: what changed, and when.<br>
+A **shiplog** is the log of the behavior: what behaves differently, who notices, and where it landed.
+
+Commit logs and changelogs say what changed in the code. A shiplog records what changed in the behavior. Every pull request that merges to `main` becomes a shiplog entry with its behavior change, a before/after slider for anything visual, and a footprint of the parts of the system it touched. The result is a fast static site, in light mode and a violet dark mode, with bundled open-licensed fonts, that anyone on the team can scan to see what shipped and what it changed.
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-dark.png">
-    <img alt="A shiplog changelog: entries grouped by day, each with a type badge, an intent summary, a before/after slider and a footprint bar" src="docs/screenshot-light.png" width="860">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/shiplog-dark.png">
+    <img alt="A shiplog: entries grouped by day, each with a type badge, a behavior change summary, a before/after slider and a footprint bar" src="docs/shiplog-light.png" width="860">
   </picture>
 </p>
 
-- **Intent first.** The `## Intent` section of a PR becomes the entry's summary, and a preview check can block PRs that skip it.
+- **Behavior first.** The headline of a PR's `## Behavior change` section becomes the entry's title, and a preview check can block PRs that skip it. Refactors say "No behavior change" and land under the hood.
 - **Visual MRs.** Paste screenshots into a Before/After table and the entry gets an accessible comparison slider.
 - **Diagrams for changes you can't screenshot.** Mermaid blocks render as diagrams that follow the theme, and a Before/After pair sits side by side.
 - **System footprint.** Changed files map to named areas of your codebase (or top-level directories), drawn as a proportional bar.
@@ -33,17 +36,19 @@ npx github:tatianajiselle/shiplog init
 
 This scaffolds the following files and never overwrites without `--force`:
 
-| File                                    | Purpose                                              |
-| --------------------------------------- | ---------------------------------------------------- |
-| `shiplog.config.json`                   | Site title, areas of your codebase, ingest rules     |
-| `.github/pull_request_template.md`      | The Intent / What changed / Visuals / Changelog form |
-| `.github/workflows/shiplog.yml`         | Ingests each merged PR and deploys to GitHub Pages   |
-| `.github/workflows/shiplog-preview.yml` | Renders the would-be entry on every open PR          |
-| `changelog/media/.gitkeep`              | Home for images you commit alongside entries         |
+| File                                       | Purpose                                                               |
+| ------------------------------------------ | --------------------------------------------------------------------- |
+| `shiplog.config.json`                      | Site title, areas of your codebase, ingest rules                      |
+| `.github/pull_request_template.md`         | The Behavior change / Why / What changed / Visuals / Changelog form   |
+| `.github/workflows/shiplog.yml`            | Ingests each merged PR and deploys to GitHub Pages                    |
+| `.github/workflows/shiplog-preview.yml`    | Renders the would-be entry on every open PR                           |
+| `changelog/media/.gitkeep`                 | Home for images you commit alongside entries                          |
+| `.claude/skills/generate-shiplog/SKILL.md` | Agent skill that drafts PR descriptions in this format                |
+| `AGENTS.md`                                | Points other coding agents at the skill (appended if the file exists) |
 
-Then, in your repository settings, set **Pages → Source** to **GitHub Actions**. Merge a PR and the changelog goes live.
+Then, in your repository settings, set **Pages → Source** to **GitHub Actions**. Merge a PR and your shiplog goes live.
 
-To seed the changelog with your history:
+To seed your shiplog with your history:
 
 ```sh
 npx github:tatianajiselle/shiplog backfill --limit 50
@@ -55,7 +60,7 @@ npx github:tatianajiselle/shiplog build && npx github:tatianajiselle/shiplog ser
 ```mermaid
 flowchart LR
   A[PR merged to main] --> B[shiplog action]
-  B -->|gh pr view| C[Parse intent, visuals,\nchangelog directives, files]
+  B -->|gh pr view| C[Parse behavior change, visuals,\nchangelog directives, files]
   C --> D[(shiplog branch\nchangelog/*.md)]
   D --> E[shiplog build]
   E --> F[Static site + feeds]
@@ -67,17 +72,24 @@ flowchart LR
 3. The entry is committed to a separate `shiplog` branch, so branch protection on `main` is never in the way.
 4. The site is rebuilt from every entry and deployed to GitHub Pages.
 
-Open PRs get a **Shiplog preview** job whose summary shows the entry exactly as it will be ingested. Set `strict: true` to fail the check when the Intent section is missing.
+Open PRs get a **Shiplog preview** job whose summary shows the entry exactly as it will be ingested. Set `strict: true` to fail the check when the Behavior change section is missing.
 
 ## Writing a good PR
 
-The template has four sections. Only **Intent** matters most.
+**Behavior change** is the one section that matters most: what behaves differently after the merge, for people or for the system. Open it with a one-line headline, which becomes the entry title, and put the before and after in the next paragraph, which becomes the summary. The PR title stays on the entry page next to the PR link. **Why** is optional.
+
+Agents can write it for you: `shiplog init` installs the `generate-shiplog` skill, which drafts every section from the diff, asks the author to confirm the behavior change, and loops on `shiplog preview` until there are no warnings.
 
 ```md
-## Intent
+## Behavior change
 
-Search felt broken on large workspaces: results took several seconds and often timed out.
-This makes search return in under 300 ms for workspaces of any size.
+Search returns in under 300 ms on any workspace.
+
+Results used to take several seconds on large workspaces and often timed out.
+
+## Why
+
+Search felt broken on large workspaces, so people stopped using it.
 
 ## What changed
 
@@ -100,13 +112,13 @@ audience: users
 tags: search, performance
 ```
 
-| Section                                  | Aliases                           | Becomes                                              |
-| ---------------------------------------- | --------------------------------- | ---------------------------------------------------- |
-| `## Intent`                              | Why, Motivation, Context, Problem | First paragraph is the summary; full text kept       |
-| `## What changed`                        | Changes, Summary, Description     | Entry body                                           |
-| `## Visuals`                             | Screenshots, Before after, Demo   | Slider for Before/After tables, figures for the rest |
-| `## Changelog`                           | Release notes                     | Type, stage, tags, summary and title overrides       |
-| `## Migration`, `## Rollout`, `## Notes` |                                   | Kept in the entry body                               |
+| Section              | Aliases                                  | Becomes                                                                                         |
+| -------------------- | ---------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `## Behavior change` | Intent, Behavior, Impact                 | Headline is the title, next paragraph the summary. "No behavior change" tags the entry internal |
+| `## Why`             | Motivation, Context, Problem, Background | Optional; kept after the behavior change                                                        |
+| `## What changed`    | Changes, Summary, Description            | Entry body                                                                                      |
+| `## Visuals`         | Screenshots, Before after, Demo          | Slider for Before/After tables, figures for the rest                                            |
+| `## Changelog`       | Release notes                            | Type, stage, tags, summary and title overrides                                                  |
 
 Images pasted by GitHub as `<img>` tags work. Outside a table, `Before:` and `After:` labels also pair two images, or two Mermaid diagrams:
 
@@ -171,7 +183,11 @@ visuals:
     caption: Results for a 40k-document workspace
 ---
 
-## Intent
+## Behavior change
+
+…
+
+## Why
 
 …
 
@@ -187,10 +203,10 @@ visuals:
 | `type`      | yes      | `feature` `fix` `improvement` `breaking` `deprecation` `security`                                                                                               |
 | `stage`     | no       | `alpha` `beta` `ga`                                                                                                                                             |
 | `audience`  | no       | Any of `users` `developers` `operators`. Overrides the audiences derived from the entry's areas                                                                 |
-| `summary`   | yes      | One or two sentences of intent, up to 400 characters                                                                                                            |
+| `summary`   | yes      | One or two sentences on what behaves differently, up to 400 characters                                                                                          |
 | `tags`      | no       | Lowercase letters, digits and dashes                                                                                                                            |
 | `authors`   | no       | GitHub logins or names                                                                                                                                          |
-| `pr`        | no       | `{ number, url }`; one entry per PR                                                                                                                             |
+| `pr`        | no       | `{ number, url, title? }`; one entry per PR. `title` is the PR title                                                                                            |
 | `commit`    | no       | Merge commit sha                                                                                                                                                |
 | `footprint` | no       | `[{ area, files, additions, deletions }]`                                                                                                                       |
 | `visuals`   | no       | `[{ before, after, caption?, alt? }]`, `[{ src, caption?, alt? }]` or `[{ diagram, caption?, alt? }]`, where `diagram` is Mermaid source or `{ before, after }` |
@@ -200,7 +216,7 @@ Relative image paths resolve against the site root. Commit images under `changel
 
 ## For agents
 
-Every build writes machine-readable copies of the changelog next to the HTML. Links are absolute when `url` is set and root-relative otherwise.
+Every build writes machine-readable copies of the shiplog next to the HTML. Links are absolute when `url` is set and root-relative otherwise.
 
 | Path                    | What it holds                                                                                          |
 | ----------------------- | ------------------------------------------------------------------------------------------------------ |
@@ -236,27 +252,27 @@ An entry in `changelog.json`, with some fields left out:
 
 `shiplog.config.json` lives at the repository root. Every field is optional.
 
-| Field                | Default                              | Description                                                                                                                                                                                                    |
-| -------------------- | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `title`              | `"Changelog"`                        | Site title                                                                                                                                                                                                     |
-| `description`        | `"What shipped, and why."`           | Subtitle and feed description                                                                                                                                                                                  |
-| `url`                | none                                 | Absolute site URL. Required for feeds; the action sets it from Pages                                                                                                                                           |
-| `basePath`           | `"/"`                                | Path prefix, such as `/my-repo/` for project Pages sites                                                                                                                                                       |
-| `repo`               | none                                 | `owner/name`, used for PR lookups and links                                                                                                                                                                    |
-| `entries`            | `"changelog"`                        | Directory of entry files                                                                                                                                                                                       |
-| `accent`             | `"#7553ff"`                          | Accent color, `#rrggbb`                                                                                                                                                                                        |
-| `pageSize`           | `25`                                 | Entries shown before "Show more"                                                                                                                                                                               |
-| `areas`              | `[]`                                 | `[{ name, match: [globs], color?, audience? }]`. First match wins. `audience` lists who notices changes there (`users`, `developers`, `operators`). With no areas, the footprint groups by top-level directory |
-| `ingest.labels`      | common labels                        | Map of label to change type, such as `{ "bug": "fix" }`                                                                                                                                                        |
-| `ingest.labelTags`   | common labels                        | Map of label to tag, such as `{ "dependencies": "internal" }`                                                                                                                                                  |
-| `ingest.skipLabels`  | `["skip-changelog", "no-changelog"]` | Labels that keep a PR out of the changelog                                                                                                                                                                     |
-| `ingest.skipBots`    | `true`                               | Skip PRs authored by bots                                                                                                                                                                                      |
-| `ingest.defaultType` | `"improvement"`                      | Type used when nothing else decides                                                                                                                                                                            |
-| `diagrams.script`    | Mermaid 11 on jsDelivr               | ES module URL or relative path that renders Mermaid diagrams                                                                                                                                                   |
+| Field                | Default                                       | Description                                                                                                                                                                                                    |
+| -------------------- | --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `title`              | `"Shiplog"`                                   | Site title                                                                                                                                                                                                     |
+| `description`        | `"What behaves differently, and since when."` | Subtitle and feed description                                                                                                                                                                                  |
+| `url`                | none                                          | Absolute site URL. Required for feeds; the action sets it from Pages                                                                                                                                           |
+| `basePath`           | `"/"`                                         | Path prefix, such as `/my-repo/` for project Pages sites                                                                                                                                                       |
+| `repo`               | none                                          | `owner/name`, used for PR lookups and links                                                                                                                                                                    |
+| `entries`            | `"changelog"`                                 | Directory of entry files                                                                                                                                                                                       |
+| `accent`             | `"#7553ff"`                                   | Accent color, `#rrggbb`                                                                                                                                                                                        |
+| `pageSize`           | `25`                                          | Entries shown before "Show more"                                                                                                                                                                               |
+| `areas`              | `[]`                                          | `[{ name, match: [globs], color?, audience? }]`. First match wins. `audience` lists who notices changes there (`users`, `developers`, `operators`). With no areas, the footprint groups by top-level directory |
+| `ingest.labels`      | common labels                                 | Map of label to change type, such as `{ "bug": "fix" }`                                                                                                                                                        |
+| `ingest.labelTags`   | common labels                                 | Map of label to tag, such as `{ "dependencies": "internal" }`                                                                                                                                                  |
+| `ingest.skipLabels`  | `["skip-changelog", "no-changelog"]`          | Labels that keep a PR out of the changelog                                                                                                                                                                     |
+| `ingest.skipBots`    | `true`                                        | Skip PRs authored by bots                                                                                                                                                                                      |
+| `ingest.defaultType` | `"improvement"`                               | Type used when nothing else decides                                                                                                                                                                            |
+| `diagrams.script`    | Mermaid 11 on jsDelivr                        | ES module URL or relative path that renders Mermaid diagrams                                                                                                                                                   |
 
 ```json
 {
-  "title": "Acme changelog",
+  "title": "Acme shiplog",
   "accent": "#3e63dd",
   "areas": [
     { "name": "Web", "match": ["apps/web/**"] },
@@ -322,7 +338,7 @@ Global: --root <dir>  --entries <dir>  --help  --version
 
 Outputs: `site`, the built site directory, and `entry`, the file written by this run.
 
-With `comment: true`, the preview is posted as a single pull request comment that is edited in place on every push, so reviewers see what the changelog will say without opening the job. The workflow needs `pull-requests: write`. Pull requests from forks get a read-only token, so for them the preview stays in the job summary. A failed comment only logs a warning; with `strict`, the check still fails on its own.
+With `comment: true`, the preview is posted as a single pull request comment that is edited in place on every push, so reviewers see what the shiplog will say without opening the job. The workflow needs `pull-requests: write`. Pull requests from forks get a read-only token, so for them the preview stays in the job summary. A failed comment only logs a warning; with `strict`, the check still fails on its own.
 
 ### Deploying somewhere other than Pages
 
@@ -336,7 +352,7 @@ With `deploy: none` the action writes the entry and builds the site, then hands 
     url: https://example.com/changelog/
     base-path: /changelog/
 
-- run: npx wrangler pages deploy "${{ steps.shiplog.outputs.site }}" --project-name changelog
+- run: npx wrangler pages deploy "${{ steps.shiplog.outputs.site }}" --project-name shiplog
   env:
     CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
 ```
@@ -350,7 +366,7 @@ npm run dev
 npm run check
 ```
 
-`npm run dev` builds the demo changelog in `examples/` and serves it at http://localhost:4321. `npm run check` runs formatting, lint, type checks and tests, the same as CI.
+`npm run dev` builds the demo shiplog in `examples/` and serves it at http://localhost:4321. `npm run check` runs formatting, lint, type checks and tests, the same as CI.
 
 `npm run bundle` writes the self-contained CLI that release tags ship in `dist-action/`, so the Action runs without installing or compiling anything.
 

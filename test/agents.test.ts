@@ -72,7 +72,7 @@ const entries = [
       ],
     },
     [
-      '## Intent',
+      '## Behavior change',
       '',
       'See [the guide](docs/boards.md) and ![chart](media/chart.png).',
       '',
@@ -177,7 +177,7 @@ describe('agent outputs', () => {
       `Before: ![Board (before)](${URL}/media/before.png)\n\nAfter: ![Board (after)](${URL}/media/after.png)`,
     );
     expect(md).toContain('Before:\n\n```mermaid\ngraph LR\n  A --> B\n```');
-    expect(md).toContain('## Intent');
+    expect(md).toContain('## Behavior change');
     expect(render(entries, { url: URL }).get('entries/2026-11-30-docs.md')).toContain(
       '- Audience: Internal only',
     );
@@ -196,7 +196,7 @@ describe('agent outputs', () => {
     const full = render(entries, { url: URL }).get('llms-full.txt');
     expect(full.match(/^# /gm)).toHaveLength(1);
     expect(full).toContain('\n\n---\n\n## Boards load [twice] as fast\n');
-    expect(full).toContain('### Intent');
+    expect(full).toContain('### Behavior change');
     expect(full).toContain('## A change');
   });
 

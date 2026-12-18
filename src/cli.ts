@@ -18,7 +18,7 @@ import { verifySite } from './verify-site.js';
 import { VERSION } from './version.js';
 
 const HELP = `shiplog ${VERSION}
-Turn merged pull requests into a visual, intent-first changelog.
+Turn merged pull requests into a shiplog: what behaves differently, and since when.
 
 Usage
   shiplog <command> [options]
@@ -54,7 +54,7 @@ const COMMAND_HELP: Record<string, string> = {
   backfill: `shiplog backfill [--limit 30] [--base main] [--repo owner/name]`,
   preview: `shiplog preview (--pr <number> [--repo owner/name] | --file pr.json) [--strict] [--format markdown|json]
   --strict exits with status 1 when the pull request has warnings.`,
-  build: `shiplog build [--out site] [--base /] [--url https://example.com/changelog] [--drafts]`,
+  build: `shiplog build [--out site] [--base /] [--url https://example.com/shiplog] [--drafts]`,
   check: `shiplog check [--drafts]`,
   serve: `shiplog serve [--dir site] [--port 4321] [--base /]`,
 };
@@ -177,7 +177,7 @@ function previewMarkdown(pr: GhPullRequest, config: Config): { text: string; war
   const conversion = pullRequestToEntry(pr, config, { allowUnmerged: true });
   if (conversion.kind === 'skip') {
     return {
-      text: `### Shiplog preview\n\nThis pull request will not appear in the changelog: ${conversion.reason}.\n`,
+      text: `### Shiplog preview\n\nThis pull request will not appear in the shiplog: ${conversion.reason}.\n`,
       warnings: 0,
     };
   }
