@@ -51,7 +51,10 @@ describe('buildSite', () => {
     await expect(
       buildSite({ root: path.join(dir, 'project'), out: path.join(dir, 'site'), assets }),
     ).rejects.toThrow(/logo\.png is a symbolic link/);
-    expect(existsSync(path.join(dir, 'site', 'media', 'logo.png'))).toBe(false);
+    expect(existsSync(path.join(dir, 'site'))).toBe(false);
+    await expect(
+      run('node', [cli, 'check', '--root', path.join(dir, 'project')]),
+    ).rejects.toMatchObject({ stderr: expect.stringContaining('logo.png is a symbolic link') });
   });
 
   it('rebuilds over its own output but refuses foreign or dangerous directories', async () => {
