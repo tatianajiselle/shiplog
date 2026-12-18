@@ -238,43 +238,25 @@ runs:
         echo "pr=$pr" >> "$GITHUB_OUTPUT"
         echo "has_file=$has_file" >> "$GITHUB_OUTPUT"
 
-    - name: Prepare Claude prompt
-      id: prompt
+    - name: Write entry with Claude
+      id: draft
       if: inputs.command == 'publish' && inputs.anthropic-api-key != '' && steps.find.outputs.pr != '' && steps.find.outputs.has_file != 'true'
+      continue-on-error: true
       shell: bash
       env:
-        ACTION_PATH: ${{ github.action_path }}
+        ANTHROPIC_API_KEY: ${{ inputs.anthropic-api-key }}
+        GH_TOKEN: ${{ inputs.token }}
         PR: ${{ steps.find.outputs.pr }}
+        INPUT_WORKDIR: ${{ inputs.working-directory }}
         REPO: ${{ github.repository }}
       run: |
         set -euo pipefail
-        draft="$GITHUB_WORKSPACE/.shiplog-draft.md"
-        rm -f "$draft"
-        delimiter="shiplog_$(openssl rand -hex 16)"
-        {
-          echo "draft=$draft"
-          echo "text<<$delimiter"
-          echo "Write the shiplog entry for pull request #$PR in $REPO. It is already merged."
-          echo
-          echo "Follow the generate-shiplog skill below. Read the pull request with \`gh pr view $PR\` and \`gh pr diff $PR\`, and read files in this checkout as needed. Nobody can answer questions, so do not ask any."
-          echo
-          echo "Write the entry to $draft and nothing else. Do not commit, push or edit the pull request."
-          echo
-          echo "<skill>"
-          awk 'seen >= 2 { print } /^---$/ { seen++ }' "$ACTION_PATH/templates/skills/generate-shiplog/SKILL.md"
-          echo "</skill>"
-          echo "$delimiter"
-        } >> "$GITHUB_OUTPUT"
-
-    - name: Write entry with Claude
-      if: steps.prompt.outcome == 'success'
-      continue-on-error: true
-      uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23
-      with:
-        anthropic_api_key: ${{ inputs.anthropic-api-key }}
-        github_token: ${{ inputs.token }}
-        prompt: ${{ steps.prompt.outputs.text }}
-        claude_args: --allowedTools "Read,Grep,Glob,Write,Bash(gh pr view:*),Bash(gh pr diff:*)" --max-turns 30
+        draft="$RUNNER_TEMP/shiplog-draft.md"
+        echo "file=$draft" >> "$GITHUB_OUTPUT"
+        npm install --global --no-audit --no-fund --loglevel=error @anthropic-ai/claude-code@2.1.352
+        cd "$GITHUB_WORKSPACE"
+        cd "$INPUT_WORKDIR"
+        node "$SHIPLOG_CLI" draft --pr "$PR" --repo "$REPO" --root . --out "$draft"
 
     - name: Ingest pull request
       id: ingest
@@ -286,7 +268,7 @@ runs:
         INPUT_BRANCH: ${{ inputs.branch }}
         INPUT_WORKDIR: ${{ inputs.working-directory }}
         DATA_DIR: ${{ steps.data.outputs.dir }}
-        DRAFT: ${{ steps.prompt.outputs.draft }}
+        DRAFT: ${{ steps.draft.outputs.file }}
         REPO: ${{ github.repository }}
       run: |
         set -euo pipefail

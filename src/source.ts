@@ -4,28 +4,65 @@ import { z } from 'zod';
 import { isNotFound } from './config.js';
 import { describeIssues, ShiplogError } from './errors.js';
 import { parseFrontmatter } from './frontmatter.js';
-import { parseDirectives } from './pr.js';
 import type { GhPullRequest } from './pr.js';
+import { AUDIENCES, CHANGE_TYPES, STAGES, tag, visualSchema } from './schema.js';
 
 export const SOURCE_DIR = '.shiplog';
 const SOURCE_FILE = /^\.shiplog\/[^/]+\.md$/;
+export const TITLE_MAX = 120;
+const SENTENCE_BREAK = /[.!?]\s+\S/;
+
+const list = <T extends z.ZodType>(item: T) =>
+  z.preprocess(
+    (value) =>
+      typeof value === 'string'
+        ? value
+            .split(',')
+            .map((part) => part.trim())
+            .filter(Boolean)
+        : value,
+    z.array(item),
+  );
+
+export const sourceHeaderSchema = z
+  .strictObject({
+    title: z
+      .string()
+      .trim()
+      .min(1)
+      .max(TITLE_MAX)
+      .refine((value) => !SENTENCE_BREAK.test(value), 'must be one sentence')
+      .transform((value) => value.replace(/\.$/, ''))
+      .optional(),
+    summary: z.string().trim().min(1).max(280).optional(),
+    type: z.enum(CHANGE_TYPES).optional(),
+    stage: z.enum(STAGES).optional(),
+    audience: list(z.enum(AUDIENCES)).optional(),
+    tags: list(tag).optional(),
+    visuals: z.array(visualSchema).optional(),
+    skip: z.boolean().optional(),
+  })
+  .superRefine((value, ctx) => {
+    if (value.skip) {
+      return;
+    }
+    for (const key of ['title', 'summary'] as const) {
+      if (!value[key]) {
+        ctx.addIssue({ code: 'custom', path: [key], message: 'is required' });
+      }
+    }
+  });
+
+export type SourceHeader = z.output<typeof sourceHeaderSchema>;
+
+export type WrittenEntry =
+  | { readonly skip: true }
+  | { readonly skip: false; readonly header: SourceHeader; readonly body: string };
 
 export type EntrySource =
-  | { readonly kind: 'file'; readonly path: string; readonly text: string }
-  | { readonly kind: 'draft'; readonly text: string }
+  | { readonly kind: 'file'; readonly path: string; readonly entry: WrittenEntry }
+  | { readonly kind: 'draft'; readonly entry: WrittenEntry }
   | { readonly kind: 'title' };
-
-const listOrString = z.union([z.string(), z.array(z.string())]);
-
-const sourceHeaderSchema = z.strictObject({
-  type: z.string().optional(),
-  stage: z.string().optional(),
-  audience: listOrString.optional(),
-  tags: listOrString.optional(),
-  title: z.string().optional(),
-  summary: z.string().optional(),
-  skip: z.boolean().optional(),
-});
 
 export function isSourceFile(file: string): boolean {
   return SOURCE_FILE.test(file);
@@ -39,24 +76,13 @@ export function sourceFileFor(branch: string): string {
   return `${SOURCE_DIR}/${name || 'entry'}.md`;
 }
 
-export function sourceToBody(text: string, file: string): string {
-  const trimmed = text.replace(/^\uFEFF/, '');
-  if (!/^---\r?\n/.test(trimmed)) {
-    return trimmed;
-  }
-  const { data, body } = parseFrontmatter(trimmed, file);
+export function parseWrittenEntry(text: string, file: string): WrittenEntry {
+  const { data, body } = parseFrontmatter(text, file);
   const result = sourceHeaderSchema.safeParse(data ?? {});
   if (!result.success) {
     throw new ShiplogError(`${file}: invalid header`, describeIssues(result.error));
   }
-  const lines = Object.entries(result.data).flatMap(([key, value]) => {
-    if (value === undefined) {
-      return [];
-    }
-    const text = Array.isArray(value) ? value.join(', ') : String(value);
-    return text ? [`${key}: ${text}`] : [];
-  });
-  return lines.length > 0 ? `${body}\n\n## Changelog\n\n${lines.join('\n')}` : body;
+  return result.data.skip ? { skip: true } : { skip: false, header: result.data, body };
 }
 
 export async function resolveSource(
@@ -69,26 +95,21 @@ export async function resolveSource(
     .filter(isSourceFile)
     .sort();
   for (const file of candidates) {
+    let text: string;
     try {
-      return { kind: 'file', path: file, text: await readFile(path.join(root, file), 'utf8') };
+      text = await readFile(path.join(root, file), 'utf8');
     } catch (error) {
-      if (!isNotFound(error)) {
-        throw error;
+      if (isNotFound(error)) {
+        continue;
       }
+      throw error;
     }
+    return { kind: 'file', path: file, entry: parseWrittenEntry(text, file) };
   }
   if (draft?.trim()) {
-    return { kind: 'draft', text: draft };
+    return { kind: 'draft', entry: parseWrittenEntry(draft, 'Claude draft') };
   }
   return { kind: 'title' };
-}
-
-export function applySource(pr: GhPullRequest, source: EntrySource): GhPullRequest {
-  const body =
-    source.kind === 'title'
-      ? ''
-      : sourceToBody(source.text, source.kind === 'file' ? source.path : 'Claude draft');
-  return { ...pr, body, files: pr.files.filter((file) => !isSourceFile(file.path)) };
 }
 
 export async function checkSourceFiles(root: string): Promise<Array<string>> {
@@ -105,11 +126,7 @@ export async function checkSourceFiles(root: string): Promise<Array<string>> {
   for (const name of names.filter((item) => item.endsWith('.md')).sort()) {
     const file = `${SOURCE_DIR}/${name}`;
     try {
-      const body = sourceToBody(await readFile(path.join(root, file), 'utf8'), file);
-      const changelog = /^## Changelog\s*$([\s\S]*)/im.exec(body)?.[1] ?? '';
-      for (const warning of parseDirectives(changelog).warnings) {
-        problems.push(`${file}: ${warning}`);
-      }
+      parseWrittenEntry(await readFile(path.join(root, file), 'utf8'), file);
     } catch (error) {
       if (!(error instanceof ShiplogError)) {
         throw error;

@@ -16,7 +16,7 @@ See it live: [shiplog's own shiplog](https://tatianajiselle.github.io/shiplog/),
   </picture>
 </p>
 
-- **Behavior first.** Every entry opens with a one-sentence headline of what behaves differently, and that headline is its title. Claude writes it from the merged diff, or you commit it with the change. Refactors say "No behavior change" and land under the hood.
+- **Behavior first.** Every entry's title is one sentence on what behaves differently. Claude writes it from the merged diff, or you commit it with the change. Refactors are tagged internal and land under the hood.
 - **Visual MRs.** Paste screenshots into a Before/After table and the entry gets an accessible comparison slider.
 - **Diagrams for changes you can't screenshot.** Mermaid blocks render as diagrams that follow the theme, and a Before/After pair sits side by side.
 - **System footprint.** Changed files map to named areas of your codebase (or top-level directories), drawn as a proportional bar.
@@ -63,7 +63,7 @@ npx github:tatianajiselle/shiplog build && npx github:tatianajiselle/shiplog ser
 ```mermaid
 flowchart LR
   A[PR merged to main] --> B[shiplog action]
-  B -->|.shiplog file, Claude or PR title| C[Parse behavior change, visuals,\nheader, files]
+  B -->|.shiplog file, Claude or PR title| C[Entry header and body,\nplus PR details]
   C --> D[(shiplog branch\nchangelog/*.md)]
   D --> E[shiplog build]
   E --> F[Static site + feeds]
@@ -82,24 +82,23 @@ Open PRs get a **Shiplog preview** job that renders the PR's `.shiplog/` file ex
 The PR description is never read. Each merged PR gets its entry from the first of these:
 
 1. **A `.shiplog/*.md` file the PR adds.** Write it yourself, or ask your coding agent: `shiplog init` installs the `generate-shiplog` skill, which reads the diff, writes `.shiplog/<branch>.md` and checks it with `shiplog check`. The PR preview renders it, so reviewers see the entry before merge, and no API key is used.
-2. **Claude, at merge.** With `anthropic-api-key` set on the action, Claude Code reads the merged diff and writes the entry with the same skill.
+2. **Claude, at merge.** With `anthropic-api-key` set on the action, `shiplog draft` runs Claude Code with the same skill on the merged diff. Claude can read the checkout but not change it, and the draft must pass the same checks as a committed file.
 3. **The PR title**, with areas and footprint from the diff.
 
-A `.shiplog/` file looks like this:
+A `.shiplog/` file is an entry without the pull request details:
 
 ```md
 ---
+title: Search returns in under 300 ms on any workspace.
+summary: Results used to take several seconds on large workspaces and often timed out. Now they return in under 300 ms.
 type: improvement
 stage: beta
 audience: [users]
 tags: [search, performance]
+visuals:
+  - before: media/search-before.png
+    after: media/search-after.png
 ---
-
-## Behavior change
-
-Search returns in under 300 ms on any workspace.
-
-Results used to take several seconds on large workspaces and often timed out.
 
 ## Why
 
@@ -109,44 +108,36 @@ Search felt broken on large workspaces, so people stopped using it.
 
 - Search queries hit a prebuilt index instead of scanning documents
 - The index rebuilds incrementally on save
-
-## Visuals
-
-| Before                  | After                   |
-| ----------------------- | ----------------------- |
-| ![Slow search](old.png) | ![Fast search](new.png) |
 ```
 
-The header is optional. `type` is one of `feature`, `fix`, `improvement`, `breaking`, `deprecation` or `security`; `audience` overrides the areas' audiences; `title` and `summary` override the headline and the paragraph under it; `skip: true` leaves the PR out.
+| Field      | Required | Notes                                                                        |
+| ---------- | -------- | ---------------------------------------------------------------------------- |
+| `title`    | yes      | One sentence, up to 120 characters, on what behaves differently              |
+| `summary`  | yes      | The before and after, up to 280 characters                                   |
+| `type`     | no       | `feature` `fix` `improvement` `breaking` `deprecation` `security`; see below |
+| `stage`    | no       | `alpha` `beta` `ga`                                                          |
+| `audience` | no       | Any of `users` `developers` `operators`; overrides the areas' audiences      |
+| `tags`     | no       | Added to the tags from labels and the title                                  |
+| `visuals`  | no       | Same as in the [entry format](#entry-format)                                 |
+| `skip`     | no       | `true` leaves the PR out; then nothing else is needed                        |
 
-| Section              | Aliases                                  | Becomes                                                                                         |
-| -------------------- | ---------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `## Behavior change` | Intent, Behavior, Impact                 | Headline is the title, next paragraph the summary. "No behavior change" tags the entry internal |
-| `## Why`             | Motivation, Context, Problem, Background | Optional; kept after the behavior change                                                        |
-| `## What changed`    | Changes, Summary, Description            | Entry body                                                                                      |
-| `## Visuals`         | Screenshots, Before after, Demo          | Slider for Before/After tables, figures for the rest                                            |
+The body is Markdown, kept as the entry's write-up. Author, date, PR link, commit and footprint come from the PR. `shiplog check` validates every `.shiplog/` file.
 
-Images pasted by GitHub as `<img>` tags work. Outside a table, `Before:` and `After:` labels also pair two images, or two Mermaid diagrams:
+Visuals pair before and after images in a slider, or two Mermaid diagrams:
 
-````markdown
-## Visuals
-
-Before:
-
-```mermaid
-flowchart LR
-  Worker --> Queue --> API
+```yaml
+visuals:
+  - diagram:
+      before: |
+        flowchart LR
+          Worker --> Queue --> API
+      after: |
+        flowchart LR
+          Worker --> API
+    caption: Workers call the API directly
 ```
 
-After:
-
-```mermaid
-flowchart LR
-  Worker --> API
-```
-````
-
-For backend, data and infrastructure changes, a diagram of the flow before and after is often the clearest picture of what shipped. Mermaid blocks anywhere else in the entry render inline. Diagrams render in the browser with Mermaid from a CDN by default; set `diagrams.script` to serve it yourself. Without JavaScript, the diagram source is shown instead.
+For backend, data and infrastructure changes, a diagram of the flow before and after is often the clearest picture of what shipped. Mermaid blocks in the body render inline. Diagrams render in the browser with Mermaid from a CDN by default; set `diagrams.script` to serve it yourself. Without JavaScript, the diagram source is shown instead.
 
 **Change type** is decided in this order:
 
@@ -293,6 +284,7 @@ An entry in `changelog.json`, with some fields left out:
 ```text
 shiplog init [--force]
 shiplog new <title> [--type T] [--stage S] [--date YYYY-MM-DD]
+shiplog draft (--pr <n> [--repo owner/name] | --file pr.json --diff pr.diff) [--out entry.md] [--model M] [--budget 1] [--force]
 shiplog ingest --pr <n> [--repo owner/name] [--file pr.json] [--draft entry.md] [--force] [--allow-unmerged]
 shiplog backfill [--limit 30] [--base main] [--repo owner/name]
 shiplog preview (--pr <n> [--repo owner/name] | --file pr.json) [--draft entry.md] [--strict] [--format markdown|json]
@@ -303,18 +295,19 @@ shiplog serve [--dir site] [--port 4321] [--base /]
 Global: --root <dir>  --entries <dir>  --help  --version
 ```
 
-| Command    | What it does                                                                                                                                                                                                        |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `init`     | Scaffolds config, workflows and the agent skill                                                                                                                                                                     |
-| `new`      | Creates a hand-written entry dated today                                                                                                                                                                            |
-| `ingest`   | Turns one merged PR into an entry from its `.shiplog/` file, else the `--draft` file, else its title. `--file` takes the JSON of `gh pr view --json number,title,body,url,mergedAt,mergeCommit,author,labels,files` |
-| `backfill` | Ingests recent merged PRs, skipping ones that already have entries                                                                                                                                                  |
-| `preview`  | Prints the entry a PR would produce. `--strict` exits 1 on warnings                                                                                                                                                 |
-| `build`    | Renders the site, entry pages, `feed.xml`, `feed.json` and `sitemap.xml`                                                                                                                                            |
-| `check`    | Validates config, every entry and every `.shiplog/` file, then renders the site in memory and checks every internal link, the JSON-LD and `changelog.json` against its schema; exits 1 with a list of problems      |
-| `serve`    | Serves a built site locally                                                                                                                                                                                         |
+| Command    | What it does                                                                                                                                                                                                                                                 |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `init`     | Scaffolds config, workflows and the agent skill                                                                                                                                                                                                              |
+| `new`      | Creates a hand-written entry dated today                                                                                                                                                                                                                     |
+| `draft`    | Has Claude Code (`claude`, or `$SHIPLOG_CLAUDE`) write the entry for a PR from the generate-shiplog skill and the diff, checks it and prints it or writes `--out`. Does nothing when the PR adds a `.shiplog/` file. `--budget` caps the spend in US dollars |
+| `ingest`   | Turns one merged PR into an entry from its `.shiplog/` file, else the `--draft` file, else its title. `--file` takes the JSON of `gh pr view --json number,title,url,mergedAt,mergeCommit,author,labels,files`                                               |
+| `backfill` | Ingests recent merged PRs, skipping ones that already have entries                                                                                                                                                                                           |
+| `preview`  | Prints the entry a PR would produce. `--strict` exits 1 on warnings                                                                                                                                                                                          |
+| `build`    | Renders the site, entry pages, `feed.xml`, `feed.json` and `sitemap.xml`                                                                                                                                                                                     |
+| `check`    | Validates config, every entry and every `.shiplog/` file, then renders the site in memory and checks every internal link, the JSON-LD and `changelog.json` against its schema; exits 1 with a list of problems                                               |
+| `serve`    | Serves a built site locally                                                                                                                                                                                                                                  |
 
-`ingest`, `backfill` and `preview --pr` use the [GitHub CLI](https://cli.github.com). Locally they use your `gh auth login`; in Actions they use `GH_TOKEN`.
+`draft`, `ingest`, `backfill` and `preview --pr` use the [GitHub CLI](https://cli.github.com). Locally they use your `gh auth login`; in Actions they use `GH_TOKEN`.
 
 ## GitHub Action
 

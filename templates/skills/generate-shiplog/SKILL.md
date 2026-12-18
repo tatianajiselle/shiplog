@@ -11,14 +11,10 @@ Write the shiplog entry for this change to `.shiplog/<branch>.md`, using the bra
 
 ```md
 ---
+title: Search results appear while you type.
+summary: Before, you pressed Enter and waited. Now results update after each keystroke.
 type: improvement
 ---
-
-## Behavior change
-
-Search results appear while you type.
-
-Before, you pressed Enter and waited. Now results update after each keystroke.
 
 ## Why
 
@@ -31,15 +27,18 @@ Typing a query and waiting felt slow.
 
 ## Header
 
+- `title`: what behaves differently now, in one sentence under 80 characters. Describe what a user or caller sees, not the implementation.
+- `summary`: the before and after, under 280 characters.
 - `type`: one of feature, fix, improvement, breaking, deprecation, security.
-- Optional: `audience` (users, developers, operators) only to override the areas in `shiplog.config.json`, `tags`, `stage` (alpha, beta, ga), and `skip: true` to leave the change out.
+- Optional: `audience` (users, developers, operators) only to override the areas in `shiplog.config.json`, `tags`, `stage` (alpha, beta, ga), and `visuals`: a list of `{ before, after }` image pairs, `{ src }` images, or `{ diagram: { before, after } }` Mermaid sources, each with an optional `caption`.
+- No behavior change (refactors, docs, tests, CI): say what changed inside in `title` and add `tags: [internal]`. `skip: true` leaves the change out entirely.
 
-## Sections
+## Body
 
-1. **Behavior change**: the first line is the entry title, one sentence under 80 characters saying what behaves differently now. The next paragraph is the summary: the before and after. Describe what a user or caller sees, not the implementation. Write `No behavior change.` for refactors, docs, tests and CI.
-2. **Why**: optional. Take it from the linked issue or what the author said. Never guess. Leave it out if neither has one.
-3. **What changed**: short bullets from the diff.
-4. **Visuals**: optional. The author's screenshots in a `| Before | After |` table, else snapshot images changed in the diff, else a Mermaid `Before:`/`After:` pair for a changed flow.
+1. **Why**: optional. Take it from the linked issue or what the author said. Never guess. Leave it out if neither has one.
+2. **What changed**: short bullets from the diff.
+
+For visuals, use the author's screenshots, else snapshot images changed in the diff, else a Mermaid before/after of a changed flow.
 
 ## Steps
 

@@ -47,6 +47,14 @@ export async function fetchPullRequest(
   return parsePullRequest(JSON.parse(stdout), `PR #${number}`);
 }
 
+export async function fetchPullRequestDiff(
+  number: number,
+  repo: string | undefined,
+  runner: Runner = ghRunner,
+): Promise<string> {
+  return runner(['pr', 'diff', String(number), ...repoArgs(repo)]);
+}
+
 export async function listMergedPullRequests(
   options: { limit: number; base: string; repo?: string | undefined },
   runner: Runner = ghRunner,

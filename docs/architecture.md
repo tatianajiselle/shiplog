@@ -6,7 +6,7 @@ shiplog is a small TypeScript CLI with three jobs: turn pull requests into entri
 
 ```mermaid
 flowchart TD
-  PR[gh pr view --json] --> Parse[pr: sections, directives, visuals, footprint]
+  PR[gh pr view --json] --> Parse[pr: .shiplog file, Claude draft or title, footprint]
   Parse --> Write[ingest: write changelog/*.md]
   Hand[Hand-written entries] --> Load
   Write --> Load[entries: parse frontmatter + validate]
@@ -23,8 +23,9 @@ flowchart TD
 | `src/config.ts`          | Loads and validates `shiplog.config.json`, fills defaults                           |
 | `src/frontmatter.ts`     | Splits and serializes `---` YAML frontmatter with the `yaml` core schema            |
 | `src/entries.ts`         | Reads a directory of entries, aggregates every validation error, sorts and groups   |
-| `src/markdown-parts.ts`  | Section splitting (fence-aware), image discovery, plain-text summaries              |
-| `src/visuals.ts`         | Turns a Visuals section into compare and image visuals                              |
+| `src/markdown-parts.ts`  | Plain-text summaries and truncation                                                 |
+| `src/source.ts`          | Finds and validates a pull request's `.shiplog/` file or Claude draft               |
+| `src/draft.ts`           | `shiplog draft`: runs Claude Code with the skill and the diff, checks the entry     |
 | `src/pr.ts`              | Converts a GitHub pull request into an entry: type, title, summary, tags, footprint |
 | `src/api.ts`             | Zod schema for `changelog.json`; the published JSON Schema is generated from it     |
 | `src/render/`            | Escaping HTML templates, Markdown rendering, pages, feeds, stylesheet               |
@@ -32,7 +33,7 @@ flowchart TD
 | `src/render/agents.ts`   | `llms.txt`, `llms-full.txt`, per-entry Markdown and `changelog.json`                |
 | `src/client/`            | Browser script: theme toggle, filters, search, progressive reveal, sliders          |
 | `src/cli.ts`             | Argument parsing and command dispatch                                               |
-| `action.yml`             | Composite action: install, resolve PR, ingest into the data branch, build           |
+| `action.yml`             | Composite action: install, resolve PR, draft, ingest into the data branch, build    |
 
 ## Design decisions
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { readFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import type { ParseArgsConfig } from 'node:util';
@@ -8,10 +8,11 @@ import { loadConfig } from './config.js';
 import type { Config } from './config.js';
 import { loadEntries } from './entries.js';
 import { ShiplogError } from './errors.js';
-import { fetchPullRequest, listMergedPullRequests } from './github.js';
+import { claudeRunner, draftEntry, loadSkill } from './draft.js';
+import { fetchPullRequest, fetchPullRequestDiff, listMergedPullRequests } from './github.js';
 import { ingestPullRequest, renderEntryFile } from './ingest.js';
 import { parsePullRequest, pullRequestToEntry, toSerializable } from './pr.js';
-import { applySource, checkSourceFiles, resolveSource, SOURCE_DIR } from './source.js';
+import { checkSourceFiles, isSourceFile, resolveSource, SOURCE_DIR } from './source.js';
 import type { EntrySource } from './source.js';
 import type { GhPullRequest } from './pr.js';
 import { createEntry, init } from './scaffold.js';
@@ -28,6 +29,7 @@ Usage
 Commands
   init                 Scaffold config, workflows and the agent skill
   new <title>          Create an entry by hand
+  draft                Have Claude write the entry for a pull request
   ingest               Record a merged pull request as an entry
   backfill             Record recently merged pull requests
   preview              Show the entry a pull request would produce
@@ -50,11 +52,16 @@ const COMMAND_HELP: Record<string, string> = {
   .github/workflows/shiplog-preview.yml, the generate-shiplog skill and
   changelog/media/. Existing files are kept unless --force is given.`,
   new: `shiplog new <title> [--type <type>] [--stage <stage>] [--date YYYY-MM-DD]`,
+  draft: `shiplog draft (--pr <number> [--repo owner/name] | --file pr.json --diff pr.diff) [--out entry.md] [--model <model>] [--budget 1] [--force]
+  Runs Claude Code (claude, or $SHIPLOG_CLAUDE) with the generate-shiplog
+  skill and the pull request diff, checks the entry and prints it or writes
+  it to --out. Does nothing when the pull request adds a .shiplog/ file,
+  unless --force is given. Pass the result to ingest or preview with --draft.`,
   ingest: `shiplog ingest (--pr <number> [--repo owner/name] | --file pr.json) [--draft entry.md] [--force] [--allow-unmerged]
   The entry comes from a .shiplog/*.md file the pull request adds, else the
   --draft file, else the pull request title.
   --file takes the JSON printed by
-  gh pr view <n> --json number,title,body,url,mergedAt,mergeCommit,author,labels,files`,
+  gh pr view <n> --json number,title,url,mergedAt,mergeCommit,author,labels,files`,
   backfill: `shiplog backfill [--limit 30] [--base main] [--repo owner/name]`,
   preview: `shiplog preview (--pr <number> [--repo owner/name] | --file pr.json) [--draft entry.md] [--strict] [--format markdown|json]
   --strict exits with status 1 when the entry has warnings.`,
@@ -75,6 +82,16 @@ const COMMAND_OPTIONS = {
     type: { type: 'string' },
     stage: { type: 'string' },
     date: { type: 'string' },
+  },
+  draft: {
+    pr: { type: 'string' },
+    repo: { type: 'string' },
+    file: { type: 'string' },
+    diff: { type: 'string' },
+    out: { type: 'string' },
+    model: { type: 'string' },
+    budget: { type: 'string', default: '1' },
+    force: { type: 'boolean', default: false },
   },
   ingest: {
     pr: { type: 'string' },
@@ -170,14 +187,13 @@ async function readPullRequest(
   throw new UsageError('pass --pr <number> or --file <pr.json>');
 }
 
-async function withSource(
+async function readSource(
   pr: GhPullRequest,
   root: string,
   draftFile: string | undefined,
-): Promise<{ pr: GhPullRequest; source: EntrySource }> {
+): Promise<EntrySource> {
   const draft = draftFile ? await readFile(draftFile, 'utf8') : undefined;
-  const source = await resolveSource(pr, root, draft);
-  return { pr: applySource(pr, source), source };
+  return resolveSource(pr, root, draft);
 }
 
 function describeSource(source: EntrySource): string {
@@ -196,8 +212,12 @@ async function readStdin(): Promise<string> {
   return Buffer.concat(chunks).toString('utf8');
 }
 
-function previewMarkdown(pr: GhPullRequest, config: Config): { text: string; warnings: number } {
-  const conversion = pullRequestToEntry(pr, config, { allowUnmerged: true });
+function previewMarkdown(
+  pr: GhPullRequest,
+  config: Config,
+  source: EntrySource,
+): { text: string; warnings: number } {
+  const conversion = pullRequestToEntry(pr, config, { allowUnmerged: true, source });
   if (conversion.kind === 'skip') {
     return {
       text: `### Shiplog preview\n\nThis pull request will not appear in the shiplog: ${conversion.reason}.\n`,
@@ -307,16 +327,56 @@ async function run(argv: ReadonlyArray<string>): Promise<number> {
       process.stdout.write(`${green('created')} ${path.relative(process.cwd(), file)}\n`);
       return 0;
     }
+    case 'draft': {
+      const { root, config } = await context(globals);
+      const diffFile = str('diff');
+      if (!str('pr') && !diffFile) {
+        throw new UsageError('pass --pr <number>, or --file with --diff');
+      }
+      const repo = str('repo') ?? config.repo;
+      const pr = await readPullRequest({ pr: str('pr'), file: str('file'), repo }, config);
+      const existing = pr.files.find((file) => isSourceFile(file.path));
+      if (existing && !bool('force')) {
+        process.stderr.write(
+          `${dim('skipped')} PR #${pr.number} adds ${existing.path}, so there is nothing to draft\n`,
+        );
+        return 0;
+      }
+      const diff = diffFile
+        ? await readFile(diffFile, 'utf8')
+        : await fetchPullRequestDiff(pr.number, repo);
+      const text = await draftEntry({
+        pr,
+        diff,
+        skill: await loadSkill(root),
+        run: claudeRunner({
+          command: process.env.SHIPLOG_CLAUDE,
+          model: str('model'),
+          budget: str('budget'),
+          cwd: root,
+        }),
+      });
+      const out = str('out');
+      if (!out) {
+        process.stdout.write(text);
+        return 0;
+      }
+      await mkdir(path.dirname(path.resolve(out)), { recursive: true });
+      await writeFile(out, text, 'utf8');
+      process.stdout.write(`${green('wrote')} ${out} ${dim(`for PR #${pr.number}`)}\n`);
+      return 0;
+    }
     case 'ingest': {
       const { root, config, entriesDir } = await context(globals);
-      const { pr, source } = await withSource(
-        await readPullRequest({ pr: str('pr'), file: str('file'), repo: str('repo') }, config),
-        root,
-        str('draft'),
+      const pr = await readPullRequest(
+        { pr: str('pr'), file: str('file'), repo: str('repo') },
+        config,
       );
+      const source = await readSource(pr, root, str('draft'));
       const result = await ingestPullRequest(pr, config, entriesDir, {
         force: bool('force'),
         allowUnmerged: bool('allow-unmerged'),
+        source,
       });
       if (result.status === 'skipped') {
         process.stdout.write(`${dim('skipped')} PR #${pr.number}: ${result.reason}\n`);
@@ -345,27 +405,28 @@ async function run(argv: ReadonlyArray<string>): Promise<number> {
       const pulls = await mapLimit(numbers, 4, (number) => fetchPullRequest(number, repo));
       const counts = { created: 0, updated: 0, skipped: 0 };
       for (const pull of pulls) {
-        const { pr } = await withSource(pull, root, undefined);
-        const result = await ingestPullRequest(pr, config, entriesDir);
+        const result = await ingestPullRequest(pull, config, entriesDir, {
+          source: await readSource(pull, root, undefined),
+        });
         counts[result.status]++;
         const label = result.status === 'skipped' ? dim('skipped') : green(result.status);
         const detail =
           result.status === 'skipped' ? result.reason : path.relative(process.cwd(), result.file);
-        process.stdout.write(`${label} #${pr.number} ${dim(detail)}\n`);
+        process.stdout.write(`${label} #${pull.number} ${dim(detail)}\n`);
       }
       process.stdout.write(`\n${counts.created} created, ${counts.skipped} skipped\n`);
       return 0;
     }
     case 'preview': {
       const { root, config } = await context(globals);
-      const { pr } = await withSource(
-        await readPullRequest({ pr: str('pr'), file: str('file'), repo: str('repo') }, config),
-        root,
-        str('draft'),
+      const pr = await readPullRequest(
+        { pr: str('pr'), file: str('file'), repo: str('repo') },
+        config,
       );
+      const source = await readSource(pr, root, str('draft'));
       const format = str('format');
       if (format === 'json') {
-        const conversion = pullRequestToEntry(pr, config, { allowUnmerged: true });
+        const conversion = pullRequestToEntry(pr, config, { allowUnmerged: true, source });
         const payload =
           conversion.kind === 'skip'
             ? conversion
@@ -384,7 +445,7 @@ async function run(argv: ReadonlyArray<string>): Promise<number> {
       if (format !== 'markdown') {
         throw new UsageError('--format must be markdown or json');
       }
-      const { text, warnings } = previewMarkdown(pr, config);
+      const { text, warnings } = previewMarkdown(pr, config, source);
       process.stdout.write(text);
       return bool('strict') && warnings > 0 ? 1 : 0;
     }

@@ -27,7 +27,6 @@ export function pr(overrides: Record<string, unknown> = {}): GhPullRequest {
   return parsePullRequest({
     number: 42,
     title: 'feat(search): instant results while typing',
-    body: '',
     url: 'https://github.com/acme/orbit/pull/42',
     mergedAt: '2026-12-02T18:04:11Z',
     mergeCommit: { oid: '9f8e7d6c5b4a39281706f5e4d3c2b1a098765432' },

@@ -6,7 +6,6 @@ export { fetchPullRequest, listMergedPullRequests } from './github.js';
 export { ingestPullRequest, renderEntryFile, type IngestResult } from './ingest.js';
 export {
   computeFootprint,
-  parseDirectives,
   parsePullRequest,
   parseTitle,
   pullRequestToEntry,
@@ -14,6 +13,14 @@ export {
   type DraftEntry,
   type GhPullRequest,
 } from './pr.js';
+export {
+  parseWrittenEntry,
+  resolveSource,
+  sourceHeaderSchema,
+  type EntrySource,
+  type WrittenEntry,
+} from './source.js';
+export { draftEntry, draftPrompt } from './draft.js';
 export {
   CHANGE_TYPES,
   STAGES,
@@ -24,5 +31,4 @@ export {
   type Stage,
   type Visual,
 } from './schema.js';
-export { parseVisuals } from './visuals.js';
 export { VERSION } from './version.js';

@@ -2,33 +2,16 @@ import picomatch from 'picomatch';
 import { z } from 'zod';
 import type { AreaConfig, Config } from './config.js';
 import { describeIssues, ShiplogError } from './errors.js';
-import {
-  firstParagraph,
-  splitFirstParagraph,
-  htmlImagesToMarkdown,
-  splitSections,
-  stripComments,
-  toPlainText,
-  truncate,
-} from './markdown-parts.js';
-import type { Section } from './markdown-parts.js';
-import {
-  AUDIENCE_LABELS,
-  AUDIENCES,
-  CHANGE_TYPE_LABELS,
-  CHANGE_TYPES,
-  frontmatterSchema,
-  STAGE_LABELS,
-  STAGES,
-} from './schema.js';
-import type { Audience, ChangeType, FootprintArea, Frontmatter, Stage, Visual } from './schema.js';
+import { toPlainText, truncate } from './markdown-parts.js';
+import { frontmatterSchema } from './schema.js';
+import type { ChangeType, FootprintArea, Frontmatter } from './schema.js';
 import { entryFilename, slugify } from './slug.js';
-import { parseVisuals } from './visuals.js';
+import { isSourceFile } from './source.js';
+import type { EntrySource } from './source.js';
 
 export const GH_PR_FIELDS = [
   'number',
   'title',
-  'body',
   'url',
   'mergedAt',
   'mergeCommit',
@@ -40,10 +23,6 @@ export const GH_PR_FIELDS = [
 export const ghPullRequestSchema = z.object({
   number: z.number().int().positive(),
   title: z.string(),
-  body: z
-    .string()
-    .nullish()
-    .transform((value) => value ?? ''),
   url: z.url(),
   mergedAt: z.string().nullish(),
   mergeCommit: z.object({ oid: z.string() }).nullish(),
@@ -70,182 +49,10 @@ export function parsePullRequest(input: unknown, source = 'pull request'): GhPul
   return result.data;
 }
 
-type SectionKind = 'behavior' | 'why' | 'changes' | 'visuals' | 'changelog';
-
-const SECTION_ALIASES: ReadonlyArray<readonly [SectionKind, ReadonlyArray<string>]> = [
-  [
-    'behavior',
-    ['behavior change', 'behaviour change', 'behavior', 'behaviour', 'intent', 'impact'],
-  ],
-  ['why', ['why', 'motivation', 'context', 'problem', 'background']],
-  ['changes', ['what changed', 'changes', 'summary', 'description', 'what', 'overview']],
-  ['visuals', ['visuals', 'screenshots', 'screenshot', 'before after', 'demo', 'preview', 'media']],
-  ['changelog', ['changelog', 'release notes', 'release note', 'shiplog']],
-];
-
-function classify(section: Section): SectionKind | undefined {
-  return SECTION_ALIASES.find(([, aliases]) => aliases.includes(section.key))?.[0];
-}
-
-export interface Directives {
-  readonly type?: ChangeType;
-  readonly stage?: Stage;
-  readonly audience?: ReadonlyArray<Audience>;
-  readonly tags: ReadonlyArray<string>;
-  readonly summary?: string;
-  readonly title?: string;
-  readonly skip: boolean;
-  readonly warnings: ReadonlyArray<string>;
-}
-
-const CHECKBOX = /^\s*[-*+]\s+\[([ xX])\]\s+(.+?)\s*$/;
-const KEY_VALUE = /^\s*(?:[-*+]\s+)?([a-zA-Z]+)\s*:\s*(.*?)\s*$/;
-
-const TYPE_BY_LABEL = new Map<string, ChangeType>([
-  ...CHANGE_TYPES.flatMap((type): Array<[string, ChangeType]> => [
-    [type, type],
-    [CHANGE_TYPE_LABELS[type].toLowerCase(), type],
-  ]),
-  ['bugfix', 'fix'],
-  ['bug', 'fix'],
-]);
-const AUDIENCE_BY_LABEL = new Map<string, Audience>([
-  ...AUDIENCES.flatMap((audience): Array<[string, Audience]> => [
-    [audience, audience],
-    [AUDIENCE_LABELS[audience].toLowerCase(), audience],
-  ]),
-  ['user', 'users'],
-  ['end user', 'users'],
-  ['customers', 'users'],
-  ['developer', 'developers'],
-  ['devs', 'developers'],
-  ['api', 'developers'],
-  ['operator', 'operators'],
-  ['ops', 'operators'],
-]);
-
-const STAGE_BY_LABEL = new Map<string, Stage>(
-  STAGES.flatMap((stage) => [
-    [stage, stage],
-    [STAGE_LABELS[stage].toLowerCase(), stage],
-  ]),
-);
-
-export function parseDirectives(section: string): Directives {
-  const warnings: Array<string> = [];
-  const tags: Array<string> = [];
-  let type: ChangeType | undefined;
-  let stage: Stage | undefined;
-  let audience: Array<Audience> | undefined;
-  let summary: string | undefined;
-  let title: string | undefined;
-  let skip = false;
-
-  for (const line of section.split(/\r?\n/)) {
-    const box = CHECKBOX.exec(line);
-    if (box) {
-      if (box[1] === ' ') {
-        continue;
-      }
-      const label = toPlainText(box[2] ?? '').toLowerCase();
-      const boxType = TYPE_BY_LABEL.get(label);
-      const boxStage = STAGE_BY_LABEL.get(label);
-      if (boxType) {
-        if (type && type !== boxType) {
-          warnings.push(`Several change types are ticked; using "${type}".`);
-        } else {
-          type = boxType;
-        }
-      } else if (boxStage) {
-        stage = boxStage;
-      } else if (label === 'skip' || label.startsWith('skip changelog')) {
-        skip = true;
-      }
-      continue;
-    }
-
-    const pair = KEY_VALUE.exec(line);
-    if (!pair) {
-      continue;
-    }
-    const key = (pair[1] ?? '').toLowerCase();
-    const value = (pair[2] ?? '').trim();
-    if (!value) {
-      continue;
-    }
-
-    switch (key) {
-      case 'type': {
-        const found = TYPE_BY_LABEL.get(value.toLowerCase());
-        if (found) {
-          type = found;
-        } else {
-          warnings.push(`Unknown change type "${value}". Use one of: ${CHANGE_TYPES.join(', ')}.`);
-        }
-        break;
-      }
-      case 'stage': {
-        const found = STAGE_BY_LABEL.get(value.toLowerCase());
-        if (found) {
-          stage = found;
-        } else {
-          warnings.push(`Unknown stage "${value}". Use one of: ${STAGES.join(', ')}.`);
-        }
-        break;
-      }
-      case 'audience': {
-        const found: Array<Audience> = [];
-        for (const part of value.split(/\s*,\s*/).filter(Boolean)) {
-          const match = AUDIENCE_BY_LABEL.get(part.toLowerCase());
-          if (match) {
-            found.push(match);
-          } else {
-            warnings.push(`Unknown audience "${part}". Use any of: ${AUDIENCES.join(', ')}.`);
-          }
-        }
-        if (found.length > 0) {
-          audience = [...new Set(found)];
-        }
-        break;
-      }
-      case 'tags':
-        tags.push(...splitTags(value));
-        break;
-      case 'summary':
-        summary = toPlainText(value);
-        break;
-      case 'title':
-        title = toPlainText(value);
-        break;
-      case 'skip':
-        skip = /^(true|yes|y|1)$/i.test(value);
-        break;
-    }
-  }
-
-  return {
-    ...(type ? { type } : {}),
-    ...(stage ? { stage } : {}),
-    ...(audience ? { audience } : {}),
-    ...(summary ? { summary } : {}),
-    ...(title ? { title } : {}),
-    tags,
-    skip,
-    warnings,
-  };
-}
-
-function splitTags(value: string): Array<string> {
-  return value
-    .split(/[,\s]+/)
-    .map((raw) => slugify(raw.replace(/^#/, '')).slice(0, 40))
-    .filter((tag) => tag && tag !== 'change');
-}
-
-const CONVENTIONAL = /^\s*([a-zA-Z]+)(?:\(([^)]+)\))?(!)?:\s*(.+)$/;
-
 export const TITLE_ONLY_WARNING =
   'No .shiplog/ file in this pull request and no Claude draft, so the entry uses the pull request title.';
+
+const CONVENTIONAL = /^\s*([a-zA-Z]+)(?:\(([^)]+)\))?(!)?:\s*(.+)$/;
 
 export const INTERNAL_TAG = 'internal';
 export const PERFORMANCE_TAG = 'performance';
@@ -445,16 +252,6 @@ function topLevel(filePath: string): string {
   return parts.length > 1 && parts[0] ? parts[0] : 'root';
 }
 
-const PROCESS_SECTIONS = /^(test|tests|testing|how to test|test plan|checklist|verification|qa)$/;
-const HEADLINE_MAX = 120;
-const SENTENCE_BREAK = /[.!?]\s+\S/;
-const NO_BEHAVIOR_CHANGE = /^(none|no behaviou?r changes?)\.?$/i;
-const FOOTER = /^\s*(?:🤖\s*)?(?:generated with\b.*|co-authored-by:.*)$/gim;
-
-function stripFooters(markdown: string): string {
-  return markdown.replaceAll(FOOTER, '');
-}
-
 export interface DraftEntry {
   readonly filename: string;
   readonly data: Frontmatter;
@@ -469,6 +266,7 @@ export type Conversion =
 export interface ConvertOptions {
   readonly allowUnmerged?: boolean;
   readonly today?: string;
+  readonly source?: EntrySource;
 }
 
 export function pullRequestToEntry(
@@ -491,39 +289,26 @@ export function pullRequestToEntry(
     ]);
   }
 
-  const { preamble, sections } = splitSections(stripFooters(stripComments(pr.body)));
-  const byKind = new Map<SectionKind, Array<Section>>();
-  for (const section of sections) {
-    const kind = classify(section);
-    if (kind) {
-      byKind.set(kind, [...(byKind.get(kind) ?? []), section]);
-    }
-  }
-  const first = (kind: SectionKind) => byKind.get(kind)?.[0];
-
-  const directives = parseDirectives(first('changelog')?.content ?? '');
-  if (directives.skip) {
+  const written =
+    options.source && options.source.kind !== 'title' ? options.source.entry : undefined;
+  if (written?.skip) {
     return { kind: 'skip', reason: 'the entry says skip' };
   }
+  const header = written?.header;
+  const warnings: Array<string> = header ? [] : [TITLE_ONLY_WARNING];
 
-  const warnings = [...directives.warnings];
-  const behaviorSection = first('behavior');
-  const structured = behaviorSection !== undefined || first('changes') !== undefined;
-  const behaviorText = (behaviorSection?.content ?? preamble).trim();
-  const unchanged = NO_BEHAVIOR_CHANGE.test(behaviorText);
-  const behavior = unchanged ? '' : behaviorText;
-  const why = first('why')?.content.trim() ?? '';
+  const files = pr.files.filter((file) => !isSourceFile(file.path));
   const parsedTitle = parseTitle(pr.title);
   const labelType = typeFromLabels(labels, config.ingest.labels);
   const verb = verbTrait(parsedTitle.title);
-  const internal = unchanged || parsedTitle.prefixTag === INTERNAL_TAG || isInternalOnly(pr.files);
+  const internal = parsedTitle.prefixTag === INTERNAL_TAG || isInternalOnly(files);
   const derivedTags = [
     ...tagsFromLabels(labels, config.ingest.labelTags),
     ...(parsedTitle.prefixTag ? [parsedTitle.prefixTag] : []),
     ...(internal ? [INTERNAL_TAG] : []),
   ];
   const type =
-    directives.type ??
+    header?.type ??
     (parsedTitle.breaking ? 'breaking' : undefined) ??
     labelType ??
     parsedTitle.prefixType ??
@@ -538,65 +323,10 @@ export function pullRequestToEntry(
     );
   }
 
-  const loose = structured
-    ? []
-    : sections.filter((section) => !classify(section) && !PROCESS_SECTIONS.test(section.key));
-  if (!pr.body.trim()) {
-    warnings.push(TITLE_ONLY_WARNING);
-  } else if (!behaviorText) {
-    warnings.push(
-      'Add a "## Behavior change" section that says what behaves differently now, or "No behavior change".',
-    );
-  }
-
-  const visuals: Array<Visual> = (byKind.get('visuals') ?? []).flatMap((section) =>
-    parseVisuals(section.content),
-  );
-
-  const changes =
-    first('changes')?.content.trim() ??
-    loose
-      .filter((section) => section.content.trim())
-      .map((section) => `### ${section.heading}\n\n${section.content.trim()}`)
-      .join('\n\n');
-
-  const lead = splitFirstParagraph(behavior);
-  const headline =
-    lead.first.length <= HEADLINE_MAX && !SENTENCE_BREAK.test(lead.first)
-      ? lead.first.replace(/\.$/, '')
-      : '';
-  if (lead.first && !headline && !directives.title) {
-    warnings.push(
-      `Open "## Behavior change" with a one-sentence headline under ${String(HEADLINE_MAX)} characters. It becomes the entry title, so the PR title is used for now.`,
-    );
-  }
-  const detail = headline ? lead.rest : behavior;
-  const title = truncate(directives.title ?? (headline || parsedTitle.title), 160);
-
-  const summary = truncate(
-    directives.summary ??
-      (firstParagraph(detail) ||
-        firstParagraph(changes) ||
-        firstParagraph(why) ||
-        parsedTitle.title),
-    280,
-  );
-
-  const bodyParts: Array<string> = [];
-  if (detail) {
-    bodyParts.push(`## Behavior change\n\n${detail}`);
-  }
-  if (why) {
-    bodyParts.push(`## Why\n\n${why}`);
-  }
-  if (changes) {
-    bodyParts.push(`## What changed\n\n${changes}`);
-  }
-  const body = htmlImagesToMarkdown(bodyParts.join('\n\n'));
-
+  const title = header?.title ?? parsedTitle.title;
   const tags = [
     ...new Set([
-      ...directives.tags,
+      ...(header?.tags ?? []),
       ...(parsedTitle.scope ? [parsedTitle.scope] : []),
       ...derivedTags,
     ]),
@@ -610,15 +340,15 @@ export function pullRequestToEntry(
     title,
     date,
     type: type ?? config.ingest.defaultType,
-    ...(directives.stage ? { stage: directives.stage } : {}),
-    ...(directives.audience ? { audience: [...directives.audience] } : {}),
-    summary,
+    ...(header?.stage ? { stage: header.stage } : {}),
+    ...(header?.audience ? { audience: [...new Set(header.audience)] } : {}),
+    summary: header?.summary ?? parsedTitle.title,
     tags,
     authors: author ? [author] : [],
     pr: { number: pr.number, url: pr.url, title: truncate(parsedTitle.title, 200) },
     ...(pr.mergeCommit?.oid ? { commit: pr.mergeCommit.oid.slice(0, 12) } : {}),
-    footprint: computeFootprint(pr.files, config.areas),
-    visuals,
+    footprint: computeFootprint(files, config.areas),
+    visuals: header?.visuals ?? [],
   };
 
   const result = frontmatterSchema.safeParse(candidate);
@@ -634,7 +364,7 @@ export function pullRequestToEntry(
     entry: {
       filename: entryFilename(date, title, pr.number),
       data: result.data,
-      body,
+      body: written?.body ?? '',
       warnings,
     },
   };
