@@ -91,19 +91,27 @@ describe.skipIf(!existsSync(cli))('cli', () => {
   it('runs init, ingest from a file, preview, check and build end to end', async () => {
     const dir = await tempDir();
     await run('node', [cli, 'init', '--root', dir]);
+    await mkdir(path.join(dir, '.shiplog'));
+    await writeFile(
+      path.join(dir, '.shiplog', 'instant-search.md'),
+      '---\ntitle: Finding things should feel instant.\nsummary: Results update after each keystroke.\ntype: feature\n---\n\n## What changed\n\n- Typing runs the query.\n',
+    );
     const prFile = path.join(dir, 'pr.json');
     await writeFile(
       prFile,
       JSON.stringify({
         number: 5,
         title: 'feat(search): instant results',
-        body: '## Behavior change\nFinding things should feel instant.\n\n## Changelog\n- [x] Feature',
+        body: 'The description is not read.',
         url: 'https://github.com/acme/orbit/pull/5',
         mergedAt: '2026-12-01T10:00:00Z',
         mergeCommit: { oid: 'abcdef1234567' },
         author: { login: 'juno-hale' },
         labels: [],
-        files: [{ path: 'src/search.ts', additions: 10, deletions: 2 }],
+        files: [
+          { path: 'src/search.ts', additions: 10, deletions: 2 },
+          { path: '.shiplog/instant-search.md', additions: 7, deletions: 0 },
+        ],
       }),
     );
 
@@ -120,7 +128,7 @@ describe.skipIf(!existsSync(cli))('cli', () => {
 
     const ingest = await run('node', [cli, 'ingest', '--root', dir, '--file', prFile]);
     expect(ingest.stdout).toMatch(
-      /created .*2026-12-01-pr-5-finding-things-should-feel-instant\.md/,
+      /created .*2026-12-01-pr-5-finding-things-should-feel-instant\.md from \.shiplog\/instant-search\.md/,
     );
     expect((await run('node', [cli, 'ingest', '--root', dir, '--file', prFile])).stdout).toMatch(
       /skipped/,
@@ -129,6 +137,13 @@ describe.skipIf(!existsSync(cli))('cli', () => {
     const checked = (await run('node', [cli, 'check', '--root', dir])).stdout;
     expect(checked).toContain('1 entries');
     expect(checked).toContain('no broken links');
+    const ingested = await readFile(
+      path.join(dir, 'changelog', '2026-12-01-pr-5-finding-things-should-feel-instant.md'),
+      'utf8',
+    );
+    expect(ingested).toContain('type: feature');
+    expect(ingested).not.toContain('The description is not read');
+    expect(ingested).not.toContain('additions: 7');
     const out = path.join(dir, 'site');
     await run('node', [cli, 'build', '--root', dir, '--out', out]);
     expect(await readFile(path.join(out, 'index.html'), 'utf8')).toContain(
@@ -154,7 +169,60 @@ describe.skipIf(!existsSync(cli))('cli', () => {
     await expect(run('node', [cli, 'check', '--root', dir])).rejects.toMatchObject({ code: 1 });
   });
 
-  it('fails preview --strict when the behavior change is missing', async () => {
+  it('drafts an entry with Claude and ingests it', async () => {
+    const dir = await tempDir();
+    const fake = path.join(dir, 'claude.mjs');
+    const script = String.raw`#!/usr/bin/env node
+let input = '';
+process.stdin.on('data', (chunk) => (input += chunk));
+process.stdin.on('end', () => {
+  if (!input.includes('<diff>\n+typed\n</diff>')) process.exit(3);
+  process.stdout.write('Sure.\n\n---\ntitle: Typing finds things.\nsummary: Results show as you type.\ntype: feature\n---\n');
+});
+`;
+    await writeFile(fake, script, { mode: 0o755 });
+    const prFile = path.join(dir, 'pr.json');
+    const diffFile = path.join(dir, 'pr.diff');
+    const draft = path.join(dir, 'draft.md');
+    await writeFile(diffFile, '+typed\n');
+    await writeFile(
+      prFile,
+      JSON.stringify({
+        number: 8,
+        title: 'Search tweaks',
+        url: 'https://github.com/acme/orbit/pull/8',
+        mergedAt: '2026-12-03T10:00:00Z',
+        files: [{ path: 'src/search.ts', additions: 1, deletions: 0 }],
+      }),
+    );
+    const env = { ...process.env, SHIPLOG_CLAUDE: fake };
+    const args = ['draft', '--root', dir, '--file', prFile, '--diff', diffFile];
+    const drafted = await run('node', [cli, ...args, '--out', draft], { env });
+    expect(drafted.stdout).toContain('wrote');
+    const preview = await run('node', [
+      cli,
+      'preview',
+      '--root',
+      dir,
+      '--file',
+      prFile,
+      '--draft',
+      draft,
+      '--strict',
+    ]);
+    expect(preview.stdout).toContain('**Typing finds things** · `feature`');
+
+    const withFile = JSON.stringify({
+      ...JSON.parse(await readFile(prFile, 'utf8')),
+      files: [{ path: '.shiplog/x.md', additions: 1, deletions: 0 }],
+    });
+    await writeFile(prFile, withFile);
+    const skipped = await run('node', [cli, ...args], { env });
+    expect(skipped.stdout).toBe('');
+    expect(skipped.stderr).toContain('adds .shiplog/x.md');
+  });
+
+  it('fails preview --strict when there is no entry file', async () => {
     const dir = await tempDir();
     const prFile = path.join(dir, 'pr.json');
     await writeFile(
@@ -162,7 +230,6 @@ describe.skipIf(!existsSync(cli))('cli', () => {
       JSON.stringify({
         number: 6,
         title: 'Update stuff',
-        body: '',
         url: 'https://github.com/acme/orbit/pull/6',
         mergedAt: null,
       }),

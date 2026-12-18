@@ -1,26 +1,50 @@
 ---
 name: generate-shiplog
-description: Write or fix a pull request description in the shiplog format. Use when opening a pull request, describing one, or fixing shiplog preview warnings.
+description: Write the shiplog entry for a change. Use when a change is ready for a pull request, when asked to write the shiplog entry, or to fix problems that shiplog check reports.
 ---
 
 # generate-shiplog
 
-Write the PR body that becomes a shiplog entry. Follow `.github/pull_request_template.md`.
+Write the shiplog entry for this change to `.shiplog/<branch>.md`, using the branch name with slashes as dashes, unless you are given another path.
 
-## Sections
+## Format
 
-1. **Behavior change**: the first line is the entry title, one sentence under 80 characters saying what behaves differently now. The next paragraph is the summary: the before and after. Describe what a user or caller sees, not the implementation. Write `No behavior change.` for refactors, docs, tests and CI.
-2. **Why**: optional. Take it from the linked issue or the author. Never guess. Leave it out if neither has one.
-3. **What changed**: short bullets from the diff.
-4. **Visuals**: the author's images, else snapshot images changed in the diff, else a Mermaid `Before:`/`After:` pair for a changed flow. Leave it out if there is nothing to show.
-5. **Changelog**: tick one type. Add `audience:` only to override the areas.
+```md
+---
+title: Search results appear while you type.
+summary: Before, you pressed Enter and waited. Now results update after each keystroke.
+type: improvement
+---
+
+## Why
+
+Typing a query and waiting felt slow.
+
+## What changed
+
+- The search input runs the query after each keystroke.
+```
+
+## Header
+
+- `title`: what behaves differently now, in one sentence under 80 characters. Describe what a user or caller sees, not the implementation.
+- `summary`: the before and after, under 280 characters.
+- `type`: one of feature, fix, improvement, breaking, deprecation, security.
+- Optional: `audience` (users, developers, operators) only to override the areas in `shiplog.config.json`, `tags`, and `stage` (alpha, beta, ga).
+- No behavior change (refactors, docs, tests, CI): say what changed inside in `title` and add `tags: [internal]`. `skip: true` leaves the change out entirely.
+
+## Body
+
+1. **Why**: optional. Take it from the linked issue or what the author said. Never guess. Leave it out if neither has one.
+2. **What changed**: short bullets from the diff.
+3. **Visuals**: optional. The author's screenshots in a `| Before | After |` table, else snapshot images changed in the diff, else a Mermaid `Before:`/`After:` pair for a changed flow.
 
 ## Steps
 
-1. Read the diff against the base branch, the changed tests (their assertions are the behavior), the title and any linked issue.
-2. Draft every section.
-3. Write the body to a file. Run `gh pr edit <n> --body-file <file>`, or `gh pr create --body-file <file>` if the author asked to open it.
-4. Run `npx github:tatianajiselle/shiplog preview --pr <n> --format json`. Fix each item in `warnings`. Repeat until there are none.
+1. Read the diff against the base branch, the changed tests (their assertions are the behavior), the commit messages and any linked issue.
+2. Write the file.
+3. Run `npx github:tatianajiselle/shiplog check`. Fix every problem it reports.
+4. Commit the file with the change.
 
 ## Style
 

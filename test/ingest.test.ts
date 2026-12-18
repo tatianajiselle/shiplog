@@ -6,15 +6,19 @@ import { fetchPullRequest, listMergedPullRequests } from '../src/github.js';
 import type { Runner } from '../src/github.js';
 import { findEntryForPr, ingestPullRequest } from '../src/ingest.js';
 import { createEntry, init } from '../src/scaffold.js';
+import { parseWrittenEntry } from '../src/source.js';
 import { config, pr, tempDir } from './helpers.js';
 
 describe('ingestPullRequest', () => {
   it('writes a valid entry once and is idempotent', async () => {
     const dir = await tempDir();
-    const body = '## Behavior change\nBecause.\n\n## Changelog\n- [x] Feature\ntags: search';
-    const first = await ingestPullRequest(pr({ body }), config(), dir);
+    const source = {
+      kind: 'draft',
+      entry: parseWrittenEntry('---\ntitle: T\nsummary: S\ntype: feature\ntags: search\n---', 'd'),
+    } as const;
+    const first = await ingestPullRequest(pr(), config(), dir, { source });
     expect(first.status).toBe('created');
-    const second = await ingestPullRequest(pr({ body }), config(), dir);
+    const second = await ingestPullRequest(pr(), config(), dir, { source });
     expect(second.status).toBe('skipped');
 
     const entries = await loadEntries(dir);
@@ -71,7 +75,6 @@ describe('github', () => {
         JSON.stringify({
           number: 7,
           title: 'fix: x',
-          body: null,
           url: 'https://github.com/a/b/pull/7',
           mergedAt: '2026-01-01T00:00:00Z',
           labels: [],
@@ -86,7 +89,7 @@ describe('github', () => {
       'view',
       '7',
       '--json',
-      'number,title,body,url,mergedAt,mergeCommit,author,labels,files',
+      'number,title,url,mergedAt,mergeCommit,author,labels,files',
       '--repo',
       'a/b',
     ]);

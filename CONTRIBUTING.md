@@ -17,12 +17,12 @@ You need Node.js 20 or newer. `npm run dev` builds the CLI and serves the demo s
 npm run check
 ```
 
-This runs Prettier, Oxlint with `@cloudflare/oxlint-config`, the TypeScript compiler and the Vitest suite, the same as CI. Oxlint loads a TypeScript config, so linting needs Node.js 22.18 or later; `.nvmrc` pins Node 22 for development. The published CLI still supports Node.js 20. Add or update tests for every behavior change; parsing changes need a fixture-based test in `test/`.
+This runs Prettier, Oxlint with `@cloudflare/oxlint-config`, the TypeScript compiler and the Vitest suite, the same as CI. Oxlint loads a TypeScript config, so linting needs Node.js 22.18 or later; `.nvmrc` pins Node 22 for development. The published CLI still supports Node.js 20. Add or update tests for every behavior change.
 
 ## Conventions
 
 - **Commits** follow [Conventional Commits](https://www.conventionalcommits.org): `feat:`, `fix:`, `perf:`, `refactor:`, `docs:`, `test:`, `chore:`. Use `!` for breaking changes.
-- **Pull requests** use the repository template. Fill in **Behavior change**: shiplog dogfoods its own preview check.
+- **Pull requests** add a `.shiplog/<branch>.md` entry, written by hand or with the `generate-shiplog` skill. Without one, Claude writes the entry at merge.
 - **Code** is strict TypeScript. Behavior is documented in tests and docs rather than comments.
 - **Dependencies** stay few. Open an issue before adding a runtime dependency.
 

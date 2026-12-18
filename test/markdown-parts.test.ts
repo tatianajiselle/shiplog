@@ -2,18 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   findImages,
   firstParagraph,
-  htmlImagesToMarkdown,
-  splitSections,
-  stripComments,
+  takeSection,
   toPlainText,
   truncate,
 } from '../src/markdown-parts.js';
-
-describe('stripComments', () => {
-  it('removes HTML comments, including an unterminated trailing one', () => {
-    expect(stripComments('a<!-- hint -->b<!-- open')).toBe('ab');
-  });
-});
 
 describe('findImages', () => {
   it('finds markdown and html images in document order', () => {
@@ -36,14 +28,6 @@ describe('findImages', () => {
       alt: 'a & b',
       src: 'https://x/?a=1&b=2',
     });
-  });
-});
-
-describe('htmlImagesToMarkdown', () => {
-  it('rewrites img tags so html-disabled markdown can still render them', () => {
-    expect(
-      htmlImagesToMarkdown('see <img width="40" alt="Chart [v2]" src="https://x/c.png">'),
-    ).toBe('see ![Chart v2](https://x/c.png)');
   });
 });
 
@@ -83,18 +67,12 @@ describe('truncate', () => {
   });
 });
 
-describe('splitSections', () => {
-  it('splits on level 1-3 headings and ignores headings inside code fences', () => {
-    const { preamble, sections } = splitSections(
-      'intro\n## Intent 🎯\nwhy\n```md\n## not a heading\n```\n### What changed\n- a',
-    );
-    expect(preamble).toBe('intro');
-    expect(sections.map((section) => section.key)).toEqual(['intent', 'what changed']);
-    expect(sections[0]?.content).toContain('## not a heading');
-  });
-
-  it('handles longer closing fences and tildes', () => {
-    const { sections } = splitSections('## A\n~~~~\n## inside\n~~~~\n## B\nx');
-    expect(sections.map((section) => section.heading)).toEqual(['A', 'B']);
+describe('takeSection', () => {
+  it('removes one section, ending at the next heading of the same level', () => {
+    expect(takeSection('# T\n\n## Visuals\n\n### Sub\nx\n\n## Next\ny', ['visuals'])).toEqual({
+      content: '### Sub\nx',
+      rest: '# T\n\n## Next\ny',
+    });
+    expect(takeSection('## Why\nz', ['visuals'])).toEqual({ content: '', rest: '## Why\nz' });
   });
 });
