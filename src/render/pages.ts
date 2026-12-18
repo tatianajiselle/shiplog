@@ -445,8 +445,8 @@ function emptyState(): SafeHtml {
   return html`<section class="empty-state">
     <h2>Nothing has shipped yet</h2>
     <p>
-      Merge a pull request with an <strong>Intent</strong> section, or create an entry by hand with
-      <code>npx shiplog new "Your change"</code>. It will show up here on the next build.
+      Merge a pull request with a <strong>Behavior change</strong> section, or create an entry by
+      hand with <code>npx shiplog new "Your change"</code>. It will show up here on the next build.
     </p>
   </section>`;
 }

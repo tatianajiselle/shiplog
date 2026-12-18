@@ -20,7 +20,11 @@ footprint:
     deletions: 22
 ---
 
-## Intent
+## Behavior change
+
+List endpoints under /v1/tasks return at most 100 items per page and a cursor. Clients that expected every task in one response need to follow the cursor.
+
+## Why
 
 Unbounded list responses were the top cause of API timeouts and memory spikes. A hard page size protects every customer's latency, including the ones sending the large requests.
 

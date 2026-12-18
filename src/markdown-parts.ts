@@ -96,6 +96,19 @@ export function firstParagraph(markdown: string): string {
   return '';
 }
 
+export function splitFirstParagraph(markdown: string): { first: string; rest: string } {
+  const blocks = markdown.split(/\r?\n\s*\r?\n/);
+  const index = blocks.findIndex((block) => firstParagraph(block));
+  if (index === -1) return { first: '', rest: '' };
+  return {
+    first: firstParagraph(blocks[index] ?? ''),
+    rest: blocks
+      .slice(index + 1)
+      .join('\n\n')
+      .trim(),
+  };
+}
+
 export function normalizeHeading(heading: string): string {
   return heading
     .toLowerCase()

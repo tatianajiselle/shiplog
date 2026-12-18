@@ -26,7 +26,11 @@ visuals:
     caption: Today screen in the light palette (before) and the new dark palette (after).
 ---
 
-## Intent
+## Behavior change
+
+The mobile app follows your system appearance, with a dark palette tuned for contrast on OLED screens.
+
+## Why
 
 Most mobile sessions happen in the evening, and a bright screen is the first thing people mention in reviews. Respecting the system setting is table stakes.
 

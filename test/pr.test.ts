@@ -130,10 +130,10 @@ describe('pullRequestToEntry', () => {
       ),
     );
 
-    expect(entry.filename).toBe('2026-12-02-pr-42-instant-results-while-typing.md');
+    expect(entry.filename).toBe('2026-12-02-pr-42-search-results-appear-while-you-type.md');
     expect(entry.warnings).toEqual([]);
     expect(entry.data).toMatchObject({
-      title: 'Instant results while typing',
+      title: 'Search results appear while you type',
       date: '2026-12-02',
       type: 'improvement',
       stage: 'beta',
@@ -154,37 +154,90 @@ describe('pullRequestToEntry', () => {
       },
       { src: 'https://example.com/mobile.png', alt: 'Mobile layout' },
     ]);
-    expect(entry.body).toContain('## Intent');
+    expect(entry.body).toContain('## Behavior change');
     expect(entry.body).toContain('## What changed');
     expect(entry.body).not.toContain('Testing');
     expect(entry.body).not.toContain('<!--');
     expect(entry.body).not.toContain('Changelog');
   });
 
-  it('uses the whole description as intent when no template is used', () => {
+  it('uses the whole description as the behavior change when no template is used', () => {
     const entry = entryOf(
       pullRequestToEntry(
         pr({ body: 'Fixes the flaky login redirect.\n\nDetails here.' }),
         config(),
       ),
     );
-    expect(entry.data.summary).toBe('Fixes the flaky login redirect.');
-    expect(entry.body.startsWith('## Intent\n\nFixes the flaky login redirect.')).toBe(true);
+    expect(entry.data.title).toBe('Fixes the flaky login redirect');
+    expect(entry.data.summary).toBe('Details here.');
+    expect(entry.body).toBe('## Behavior change\n\nDetails here.');
   });
 
-  it('keeps only intent and what changed in the body of a templated pull request', () => {
+  it('keeps only behavior change, why and what changed in the body of a templated pull request', () => {
     const entry = entryOf(
       pullRequestToEntry(
         pr({
-          body: '## Intent\n\nWhy.\n\n## What changed\n\n- One thing\n\n## Migration\n\nSteps.\n\n## Rollout\n\nFlag.\n\n## Notes\n\nMore.',
+          body: '## Behavior change\n\nIt works now.\n\nIt used to fail.\n\n## Why\n\nIt did not.\n\n## What changed\n\n- One thing\n\n## Migration\n\nSteps.\n\n## Rollout\n\nFlag.\n\n## Notes\n\nMore.',
         }),
         config(),
       ),
     );
-    expect(entry.body).toBe('## Intent\n\nWhy.\n\n## What changed\n\n- One thing');
+    expect(entry.body).toBe(
+      '## Behavior change\n\nIt used to fail.\n\n## Why\n\nIt did not.\n\n## What changed\n\n- One thing',
+    );
+    expect(entry.data.title).toBe('It works now');
+    expect(entry.data.summary).toBe('It used to fail.');
+    expect(entry.data.pr?.title).toBe('Instant results while typing');
   });
 
-  it('warns when intent is missing and the type is unknown', () => {
+  it('reads an Intent section as the behavior change', () => {
+    const entry = entryOf(
+      pullRequestToEntry(
+        pr({ body: '## Intent\n\nIt works now.\n\n## What changed\n\n- x' }),
+        config(),
+      ),
+    );
+    expect(entry.data.title).toBe('It works now');
+    expect(entry.data.summary).toBe('x');
+    expect(entry.body).toBe('## What changed\n\n- x');
+  });
+
+  it('keeps the PR title and warns when the behavior change has no short headline', () => {
+    const long = 'Search results now appear while you type, '.repeat(4).trim();
+    const entry = entryOf(
+      pullRequestToEntry(pr({ body: `## Behavior change\n\n${long}` }), config()),
+    );
+    expect(entry.data.title).toBe('Instant results while typing');
+    expect(entry.data.summary.startsWith('Search results now appear')).toBe(true);
+    expect(entry.warnings.some((warning) => warning.includes('headline'))).toBe(true);
+  });
+
+  it('tags "No behavior change" as internal and summarises what changed instead', () => {
+    const entry = entryOf(
+      pullRequestToEntry(
+        pr({
+          title: 'Split the parser module',
+          body: '## Behavior change\n\nNo behavior change.\n\n## What changed\n\n- The parser lives in its own module',
+        }),
+        config(),
+      ),
+    );
+    expect(entry.data.tags).toContain('internal');
+    expect(entry.data.summary).toBe('The parser lives in its own module');
+    expect(entry.body).toBe('## What changed\n\n- The parser lives in its own module');
+    expect(entry.warnings.some((warning) => warning.includes('Behavior change'))).toBe(false);
+  });
+
+  it('keeps an optional Why section and falls back to it for the summary', () => {
+    const entry = entryOf(
+      pullRequestToEntry(pr({ body: '## Why\n\nLogins kept failing.' }), config()),
+    );
+    expect(entry.data.summary).toBe('Logins kept failing.');
+    expect(entry.body).toBe('## Why\n\nLogins kept failing.');
+    expect(entry.warnings.some((warning) => warning.includes('Behavior change'))).toBe(true);
+  });
+
+  it('warns when the behavior change is missing and the type is unknown', () => {
     const entry = entryOf(
       pullRequestToEntry(pr({ title: 'Update things', body: '## What changed\n- x' }), config()),
     );
@@ -296,7 +349,7 @@ describe('pull requests without the template', () => {
       '## What changed\n\n### Welcome card\n\n- Shown on a first visit.\n\n### Degree filter\n\nA switch beside the list.',
     );
     expect(entry.data.summary).toBe('Shown on a first visit.');
-    expect(entry.warnings.some((warning) => warning.includes('Intent'))).toBe(true);
+    expect(entry.warnings.some((warning) => warning.includes('Behavior change'))).toBe(true);
   });
 });
 

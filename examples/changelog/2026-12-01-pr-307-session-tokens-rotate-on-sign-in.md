@@ -37,7 +37,11 @@ visuals:
     caption: A token presented at sign-in is never reused
 ---
 
-## Intent
+## Behavior change
+
+Each sign-in now issues a fresh session token and revokes the previous one, which closes a session-fixation gap on shared devices.
+
+## Why
 
 A token that survives a sign-in can be planted before the victim authenticates. Rotating on every sign-in removes that whole class of problem.
 

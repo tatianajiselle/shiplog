@@ -34,7 +34,11 @@ visuals:
     caption: The same project, before and after. Drag to compare.
 ---
 
-## Intent
+## Behavior change
+
+Projects can now be viewed as a timeline, so dependencies and slipping dates are visible at a glance instead of buried in a list.
+
+## Why
 
 Teams told us the list view hides the thing they care about most during a launch: **what is about to slip and what it will drag with it**. A timeline makes overlap, dependencies and today's position obvious without opening each task.
 
