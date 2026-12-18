@@ -7,6 +7,8 @@ A **shiplog** is the log of the behavior: what behaves differently, who notices,
 
 Commit logs and changelogs say what changed in the code. A shiplog records what changed in the behavior. Every pull request that merges to `main` becomes a shiplog entry with its behavior change, a before/after slider for anything visual, and a footprint of the parts of the system it touched. The result is a fast static site, in light mode and a violet dark mode, with bundled open-licensed fonts, that anyone on the team can scan to see what shipped and what it changed.
 
+See it live: [shiplog's own shiplog](https://tatianajiselle.github.io/shiplog/), built from this repository's pull requests, and a [demo](https://tatianajiselle.github.io/shiplog/demo/) for a made-up product.
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/shiplog-dark.png">
