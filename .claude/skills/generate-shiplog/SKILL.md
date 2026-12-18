@@ -19,9 +19,8 @@ Write the PR body that becomes a shiplog entry. Follow `.github/pull_request_tem
 
 1. Read the diff against the base branch, the changed tests (their assertions are the behavior), the title and any linked issue.
 2. Draft every section.
-3. Show the author the behavior change and the type. Wait for a yes.
-4. Write the body to a file. Run `gh pr edit <n> --body-file <file>`, or `gh pr create --body-file <file>` if the author asked to open it.
-5. Run `npx github:tatianajiselle/shiplog preview --pr <n> --format json`. Fix each item in `warnings`. Repeat until there are none.
+3. Write the body to a file. Run `gh pr edit <n> --body-file <file>`, or `gh pr create --body-file <file>` if the author asked to open it.
+4. Run `npx github:tatianajiselle/shiplog preview --pr <n> --format json`. Fix each item in `warnings`. Repeat until there are none.
 
 ## Style
 
