@@ -244,6 +244,9 @@ function splitTags(value: string): Array<string> {
 
 const CONVENTIONAL = /^\s*([a-zA-Z]+)(?:\(([^)]+)\))?(!)?:\s*(.+)$/;
 
+export const TITLE_ONLY_WARNING =
+  'No .shiplog/ file in this pull request and no Claude draft, so the entry uses the pull request title.';
+
 export const INTERNAL_TAG = 'internal';
 export const PERFORMANCE_TAG = 'performance';
 
@@ -500,7 +503,7 @@ export function pullRequestToEntry(
 
   const directives = parseDirectives(first('changelog')?.content ?? '');
   if (directives.skip) {
-    return { kind: 'skip', reason: 'the Changelog section says skip' };
+    return { kind: 'skip', reason: 'the entry says skip' };
   }
 
   const warnings = [...directives.warnings];
@@ -531,14 +534,16 @@ export function pullRequestToEntry(
   }
   if (!type) {
     warnings.push(
-      `No change type found, so it defaults to "${config.ingest.defaultType}". Tick one in the Changelog section, add a label, or use a conventional title such as "feat: ...".`,
+      `No change type found, so it defaults to "${config.ingest.defaultType}". Set type in the entry header, add a label, or use a conventional title such as "feat: ...".`,
     );
   }
 
   const loose = structured
     ? []
     : sections.filter((section) => !classify(section) && !PROCESS_SECTIONS.test(section.key));
-  if (!behaviorText) {
+  if (!pr.body.trim()) {
+    warnings.push(TITLE_ONLY_WARNING);
+  } else if (!behaviorText) {
     warnings.push(
       'Add a "## Behavior change" section that says what behaves differently now, or "No behavior change".',
     );

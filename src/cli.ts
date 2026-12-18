@@ -11,6 +11,8 @@ import { ShiplogError } from './errors.js';
 import { fetchPullRequest, listMergedPullRequests } from './github.js';
 import { ingestPullRequest, renderEntryFile } from './ingest.js';
 import { parsePullRequest, pullRequestToEntry, toSerializable } from './pr.js';
+import { applySource, checkSourceFiles, resolveSource, SOURCE_DIR } from './source.js';
+import type { EntrySource } from './source.js';
 import type { GhPullRequest } from './pr.js';
 import { createEntry, init } from './scaffold.js';
 import { serve } from './serve.js';
@@ -24,7 +26,7 @@ Usage
   shiplog <command> [options]
 
 Commands
-  init                 Scaffold config, PR template and workflows
+  init                 Scaffold config, workflows and the agent skill
   new <title>          Create an entry by hand
   ingest               Record a merged pull request as an entry
   backfill             Record recently merged pull requests
@@ -44,16 +46,18 @@ Run "shiplog <command> --help" for command options.
 
 const COMMAND_HELP: Record<string, string> = {
   init: `shiplog init [--force]
-  Writes shiplog.config.json, .github/pull_request_template.md,
-  .github/workflows/shiplog.yml, .github/workflows/shiplog-preview.yml
-  and changelog/media/. Existing files are kept unless --force is given.`,
+  Writes shiplog.config.json, .github/workflows/shiplog.yml,
+  .github/workflows/shiplog-preview.yml, the generate-shiplog skill and
+  changelog/media/. Existing files are kept unless --force is given.`,
   new: `shiplog new <title> [--type <type>] [--stage <stage>] [--date YYYY-MM-DD]`,
-  ingest: `shiplog ingest (--pr <number> [--repo owner/name] | --file pr.json) [--force] [--allow-unmerged]
+  ingest: `shiplog ingest (--pr <number> [--repo owner/name] | --file pr.json) [--draft entry.md] [--force] [--allow-unmerged]
+  The entry comes from a .shiplog/*.md file the pull request adds, else the
+  --draft file, else the pull request title.
   --file takes the JSON printed by
   gh pr view <n> --json number,title,body,url,mergedAt,mergeCommit,author,labels,files`,
   backfill: `shiplog backfill [--limit 30] [--base main] [--repo owner/name]`,
-  preview: `shiplog preview (--pr <number> [--repo owner/name] | --file pr.json) [--strict] [--format markdown|json]
-  --strict exits with status 1 when the pull request has warnings.`,
+  preview: `shiplog preview (--pr <number> [--repo owner/name] | --file pr.json) [--draft entry.md] [--strict] [--format markdown|json]
+  --strict exits with status 1 when the entry has warnings.`,
   build: `shiplog build [--out site] [--base /] [--url https://example.com/shiplog] [--drafts]`,
   check: `shiplog check [--drafts]`,
   serve: `shiplog serve [--dir site] [--port 4321] [--base /]`,
@@ -76,6 +80,7 @@ const COMMAND_OPTIONS = {
     pr: { type: 'string' },
     repo: { type: 'string' },
     file: { type: 'string' },
+    draft: { type: 'string' },
     force: { type: 'boolean', default: false },
     'allow-unmerged': { type: 'boolean', default: false },
   },
@@ -88,6 +93,7 @@ const COMMAND_OPTIONS = {
     pr: { type: 'string' },
     repo: { type: 'string' },
     file: { type: 'string' },
+    draft: { type: 'string' },
     strict: { type: 'boolean', default: false },
     format: { type: 'string', default: 'markdown' },
   },
@@ -162,6 +168,23 @@ async function readPullRequest(
     return fetchPullRequest(parsePositiveInt(values.pr, '--pr'), values.repo ?? config.repo);
   }
   throw new UsageError('pass --pr <number> or --file <pr.json>');
+}
+
+async function withSource(
+  pr: GhPullRequest,
+  root: string,
+  draftFile: string | undefined,
+): Promise<{ pr: GhPullRequest; source: EntrySource }> {
+  const draft = draftFile ? await readFile(draftFile, 'utf8') : undefined;
+  const source = await resolveSource(pr, root, draft);
+  return { pr: applySource(pr, source), source };
+}
+
+function describeSource(source: EntrySource): string {
+  if (source.kind === 'file') {
+    return source.path;
+  }
+  return source.kind === 'draft' ? 'the Claude draft' : 'the pull request title';
 }
 
 async function readStdin(): Promise<string> {
@@ -285,10 +308,11 @@ async function run(argv: ReadonlyArray<string>): Promise<number> {
       return 0;
     }
     case 'ingest': {
-      const { config, entriesDir } = await context(globals);
-      const pr = await readPullRequest(
-        { pr: str('pr'), file: str('file'), repo: str('repo') },
-        config,
+      const { root, config, entriesDir } = await context(globals);
+      const { pr, source } = await withSource(
+        await readPullRequest({ pr: str('pr'), file: str('file'), repo: str('repo') }, config),
+        root,
+        str('draft'),
       );
       const result = await ingestPullRequest(pr, config, entriesDir, {
         force: bool('force'),
@@ -299,7 +323,7 @@ async function run(argv: ReadonlyArray<string>): Promise<number> {
         return 0;
       }
       process.stdout.write(
-        `${green(result.status)} ${path.relative(process.cwd(), result.file)}\n`,
+        `${green(result.status)} ${path.relative(process.cwd(), result.file)} ${dim(`from ${describeSource(source)}`)}\n`,
       );
       for (const warning of result.entry.warnings) {
         process.stderr.write(`${yellow('warning')} ${warning}\n`);
@@ -311,7 +335,7 @@ async function run(argv: ReadonlyArray<string>): Promise<number> {
       return 0;
     }
     case 'backfill': {
-      const { config, entriesDir } = await context(globals);
+      const { root, config, entriesDir } = await context(globals);
       const repo = str('repo') ?? config.repo;
       const numbers = await listMergedPullRequests({
         limit: parsePositiveInt(str('limit'), '--limit'),
@@ -320,7 +344,8 @@ async function run(argv: ReadonlyArray<string>): Promise<number> {
       });
       const pulls = await mapLimit(numbers, 4, (number) => fetchPullRequest(number, repo));
       const counts = { created: 0, updated: 0, skipped: 0 };
-      for (const pr of pulls) {
+      for (const pull of pulls) {
+        const { pr } = await withSource(pull, root, undefined);
         const result = await ingestPullRequest(pr, config, entriesDir);
         counts[result.status]++;
         const label = result.status === 'skipped' ? dim('skipped') : green(result.status);
@@ -332,10 +357,11 @@ async function run(argv: ReadonlyArray<string>): Promise<number> {
       return 0;
     }
     case 'preview': {
-      const { config } = await context(globals);
-      const pr = await readPullRequest(
-        { pr: str('pr'), file: str('file'), repo: str('repo') },
-        config,
+      const { root, config } = await context(globals);
+      const { pr } = await withSource(
+        await readPullRequest({ pr: str('pr'), file: str('file'), repo: str('repo') }, config),
+        root,
+        str('draft'),
       );
       const format = str('format');
       if (format === 'json') {
@@ -387,6 +413,10 @@ async function run(argv: ReadonlyArray<string>): Promise<number> {
       const { root, entriesDir } = await context(globals);
       const entries = await loadEntries(entriesDir, { includeDrafts: true });
       process.stdout.write(`${green('ok')} config and ${entries.length} entries are valid\n`);
+      const sourceProblems = await checkSourceFiles(root);
+      if (sourceProblems.length > 0) {
+        throw new ShiplogError(`Problems in ${SOURCE_DIR}/ files`, sourceProblems);
+      }
       const site = await renderProject({
         root,
         entries: globals.entries,

@@ -22,7 +22,7 @@ This runs Prettier, Oxlint with `@cloudflare/oxlint-config`, the TypeScript comp
 ## Conventions
 
 - **Commits** follow [Conventional Commits](https://www.conventionalcommits.org): `feat:`, `fix:`, `perf:`, `refactor:`, `docs:`, `test:`, `chore:`. Use `!` for breaking changes.
-- **Pull requests** use the repository template. Fill in **Behavior change**: shiplog dogfoods its own preview check.
+- **Pull requests** add a `.shiplog/<branch>.md` entry, written by hand or with the `generate-shiplog` skill. Without one, Claude writes the entry at merge.
 - **Code** is strict TypeScript. Behavior is documented in tests and docs rather than comments.
 - **Dependencies** stay few. Open an issue before adding a runtime dependency.
 

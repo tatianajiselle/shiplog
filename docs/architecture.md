@@ -47,7 +47,7 @@ flowchart TD
 
 Entry content comes from pull request descriptions, which outside contributors can write. The generated site is treated as rendering untrusted input.
 
-- **Markdown:** `markdown-it` runs with `html: false`, so raw HTML in a PR body is shown as text, never injected. GitHub's pasted `<img>` tags are converted to Markdown images during ingest.
+- **Markdown:** `markdown-it` runs with `html: false`, so raw HTML in an entry is shown as text, never injected. GitHub's pasted `<img>` tags are converted to Markdown images during ingest.
 - **Templates:** every interpolated value goes through an escaping `html` tagged template. Unescaped output is only possible through an explicit `raw()` call on already-rendered Markdown.
 - **URLs:** visuals and links accept only http(s) and relative URLs. `javascript:`, `vbscript:`, `data:` and `file:` are rejected at the schema level and by the Markdown link validator.
 - **Frontmatter:** parsed with `yaml` using the core schema. There is no `gray-matter`, whose JavaScript frontmatter engine evaluates code.

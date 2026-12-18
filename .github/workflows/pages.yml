@@ -36,6 +36,7 @@ jobs:
         uses: ./
         with:
           pr: ${{ inputs.pr }}
+          anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
 
       - name: Build the demo under /demo/
         env:

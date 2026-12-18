@@ -91,19 +91,27 @@ describe.skipIf(!existsSync(cli))('cli', () => {
   it('runs init, ingest from a file, preview, check and build end to end', async () => {
     const dir = await tempDir();
     await run('node', [cli, 'init', '--root', dir]);
+    await mkdir(path.join(dir, '.shiplog'));
+    await writeFile(
+      path.join(dir, '.shiplog', 'instant-search.md'),
+      '---\ntype: feature\n---\n\n## Behavior change\n\nFinding things should feel instant.\n',
+    );
     const prFile = path.join(dir, 'pr.json');
     await writeFile(
       prFile,
       JSON.stringify({
         number: 5,
         title: 'feat(search): instant results',
-        body: '## Behavior change\nFinding things should feel instant.\n\n## Changelog\n- [x] Feature',
+        body: 'The description is not read.',
         url: 'https://github.com/acme/orbit/pull/5',
         mergedAt: '2026-12-01T10:00:00Z',
         mergeCommit: { oid: 'abcdef1234567' },
         author: { login: 'juno-hale' },
         labels: [],
-        files: [{ path: 'src/search.ts', additions: 10, deletions: 2 }],
+        files: [
+          { path: 'src/search.ts', additions: 10, deletions: 2 },
+          { path: '.shiplog/instant-search.md', additions: 7, deletions: 0 },
+        ],
       }),
     );
 
@@ -120,7 +128,7 @@ describe.skipIf(!existsSync(cli))('cli', () => {
 
     const ingest = await run('node', [cli, 'ingest', '--root', dir, '--file', prFile]);
     expect(ingest.stdout).toMatch(
-      /created .*2026-12-01-pr-5-finding-things-should-feel-instant\.md/,
+      /created .*2026-12-01-pr-5-finding-things-should-feel-instant\.md from \.shiplog\/instant-search\.md/,
     );
     expect((await run('node', [cli, 'ingest', '--root', dir, '--file', prFile])).stdout).toMatch(
       /skipped/,
@@ -129,6 +137,13 @@ describe.skipIf(!existsSync(cli))('cli', () => {
     const checked = (await run('node', [cli, 'check', '--root', dir])).stdout;
     expect(checked).toContain('1 entries');
     expect(checked).toContain('no broken links');
+    const ingested = await readFile(
+      path.join(dir, 'changelog', '2026-12-01-pr-5-finding-things-should-feel-instant.md'),
+      'utf8',
+    );
+    expect(ingested).toContain('type: feature');
+    expect(ingested).not.toContain('The description is not read');
+    expect(ingested).not.toContain('additions: 7');
     const out = path.join(dir, 'site');
     await run('node', [cli, 'build', '--root', dir, '--out', out]);
     expect(await readFile(path.join(out, 'index.html'), 'utf8')).toContain(

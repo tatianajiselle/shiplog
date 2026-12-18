@@ -16,7 +16,7 @@ See it live: [shiplog's own shiplog](https://tatianajiselle.github.io/shiplog/),
   </picture>
 </p>
 
-- **Behavior first.** The headline of a PR's `## Behavior change` section becomes the entry's title, and a preview check can block PRs that skip it. Refactors say "No behavior change" and land under the hood.
+- **Behavior first.** Every entry opens with a one-sentence headline of what behaves differently, and that headline is its title. Claude writes it from the merged diff, or you commit it with the change. Refactors say "No behavior change" and land under the hood.
 - **Visual MRs.** Paste screenshots into a Before/After table and the entry gets an accessible comparison slider.
 - **Diagrams for changes you can't screenshot.** Mermaid blocks render as diagrams that follow the theme, and a Before/After pair sits side by side.
 - **System footprint.** Changed files map to named areas of your codebase (or top-level directories), drawn as a proportional bar.
@@ -41,14 +41,15 @@ This scaffolds the following files and never overwrites without `--force`:
 | File                                       | Purpose                                                               |
 | ------------------------------------------ | --------------------------------------------------------------------- |
 | `shiplog.config.json`                      | Site title, areas of your codebase, ingest rules                      |
-| `.github/pull_request_template.md`         | The Behavior change / Why / What changed / Visuals / Changelog form   |
 | `.github/workflows/shiplog.yml`            | Ingests each merged PR and deploys to GitHub Pages                    |
 | `.github/workflows/shiplog-preview.yml`    | Renders the would-be entry on every open PR                           |
 | `changelog/media/.gitkeep`                 | Home for images you commit alongside entries                          |
-| `.claude/skills/generate-shiplog/SKILL.md` | Agent skill that drafts PR descriptions in this format                |
+| `.claude/skills/generate-shiplog/SKILL.md` | Agent skill that writes the shiplog entry for a change                |
 | `AGENTS.md`                                | Points other coding agents at the skill (appended if the file exists) |
 
 Then, in your repository settings, set **Pages → Source** to **GitHub Actions**. Merge a PR and your shiplog goes live.
+
+To have Claude write each entry, add an `ANTHROPIC_API_KEY` repository secret. Without it, an entry uses the PR title unless the PR commits a `.shiplog/` file.
 
 To seed your shiplog with your history:
 
@@ -62,7 +63,7 @@ npx github:tatianajiselle/shiplog build && npx github:tatianajiselle/shiplog ser
 ```mermaid
 flowchart LR
   A[PR merged to main] --> B[shiplog action]
-  B -->|gh pr view| C[Parse behavior change, visuals,\nchangelog directives, files]
+  B -->|.shiplog file, Claude or PR title| C[Parse behavior change, visuals,\nheader, files]
   C --> D[(shiplog branch\nchangelog/*.md)]
   D --> E[shiplog build]
   E --> F[Static site + feeds]
@@ -70,19 +71,30 @@ flowchart LR
 ```
 
 1. On each push to `main`, the action finds the merged PR for that commit.
-2. It reads the PR with the GitHub CLI and turns it into `changelog/<date>-pr-<n>-<slug>.md`.
+2. It takes the entry from a `.shiplog/*.md` file the PR adds. Without one, Claude writes it from the merged diff when the action has an API key, and otherwise the PR title is used. Areas, footprint, author and date come from the PR. The result is `changelog/<date>-pr-<n>-<slug>.md`.
 3. The entry is committed to a separate `shiplog` branch, so branch protection on `main` is never in the way.
 4. The site is rebuilt from every entry and deployed to GitHub Pages.
 
-Open PRs get a **Shiplog preview** job whose summary shows the entry exactly as it will be ingested. Set `strict: true` to fail the check when the Behavior change section is missing.
+Open PRs get a **Shiplog preview** job that renders the PR's `.shiplog/` file exactly as it will be ingested. Set `strict: true` to fail the check when the entry has warnings, such as a PR with no `.shiplog/` file.
 
-## Writing a good PR
+## Where entries come from
 
-**Behavior change** is the one section that matters most: what behaves differently after the merge, for people or for the system. Open it with a one-sentence headline, which becomes the entry title, and put the before and after in the next paragraph, which becomes the summary. The PR title stays on the entry page next to the PR link. **Why** is optional.
+The PR description is never read. Each merged PR gets its entry from the first of these:
 
-Agents can write it for you: `shiplog init` installs the `generate-shiplog` skill, which drafts every section from the diff and loops on `shiplog preview` until there are no warnings.
+1. **A `.shiplog/*.md` file the PR adds.** Write it yourself, or ask your coding agent: `shiplog init` installs the `generate-shiplog` skill, which reads the diff, writes `.shiplog/<branch>.md` and checks it with `shiplog check`. The PR preview renders it, so reviewers see the entry before merge, and no API key is used.
+2. **Claude, at merge.** With `anthropic-api-key` set on the action, Claude Code reads the merged diff and writes the entry with the same skill.
+3. **The PR title**, with areas and footprint from the diff.
+
+A `.shiplog/` file looks like this:
 
 ```md
+---
+type: improvement
+stage: beta
+audience: [users]
+tags: [search, performance]
+---
+
 ## Behavior change
 
 Search returns in under 300 ms on any workspace.
@@ -103,16 +115,9 @@ Search felt broken on large workspaces, so people stopped using it.
 | Before                  | After                   |
 | ----------------------- | ----------------------- |
 | ![Slow search](old.png) | ![Fast search](new.png) |
-
-## Changelog
-
-- [ ] Feature
-- [x] Improvement
-
-stage: beta
-audience: users
-tags: search, performance
 ```
+
+The header is optional. `type` is one of `feature`, `fix`, `improvement`, `breaking`, `deprecation` or `security`; `audience` overrides the areas' audiences; `title` and `summary` override the headline and the paragraph under it; `skip: true` leaves the PR out.
 
 | Section              | Aliases                                  | Becomes                                                                                         |
 | -------------------- | ---------------------------------------- | ----------------------------------------------------------------------------------------------- |
@@ -120,7 +125,6 @@ tags: search, performance
 | `## Why`             | Motivation, Context, Problem, Background | Optional; kept after the behavior change                                                        |
 | `## What changed`    | Changes, Summary, Description            | Entry body                                                                                      |
 | `## Visuals`         | Screenshots, Before after, Demo          | Slider for Before/After tables, figures for the rest                                            |
-| `## Changelog`       | Release notes                            | Type, stage, tags, summary and title overrides                                                  |
 
 Images pasted by GitHub as `<img>` tags work. Outside a table, `Before:` and `After:` labels also pair two images, or two Mermaid diagrams:
 
@@ -142,11 +146,11 @@ flowchart LR
 ```
 ````
 
-For backend, data and infrastructure changes, a diagram of the flow before and after is often the clearest picture of what shipped. Mermaid blocks anywhere else in the PR body render inline in the entry. Diagrams render in the browser with Mermaid from a CDN by default; set `diagrams.script` to serve it yourself. Without JavaScript, the diagram source is shown instead.
+For backend, data and infrastructure changes, a diagram of the flow before and after is often the clearest picture of what shipped. Mermaid blocks anywhere else in the entry render inline. Diagrams render in the browser with Mermaid from a CDN by default; set `diagrams.script` to serve it yourself. Without JavaScript, the diagram source is shown instead.
 
 **Change type** is decided in this order:
 
-1. A ticked box in `## Changelog`
+1. `type` in the entry header
 2. A `!` breaking marker in a conventional-commit title (`feat!: …`)
 3. A label mapped in `ingest.labels`
 4. The conventional-commit prefix of the title (`feat`, `fix`, `perf`, `refactor`, `chore`, `docs`, …). The scope becomes a tag.
@@ -156,7 +160,7 @@ For backend, data and infrastructure changes, a diagram of the flow before and a
 
 The six types are Feature, Bug fix, Improvement, Breaking, Deprecation and Security. Two kinds of change are tags instead of types: `performance` (from a `perf:` prefix, a "Speed up …" title or a `performance` label) and `internal` (docs, tests or CI only, chore-style prefixes, or labels such as `dependencies`). Map more labels to tags with `ingest.labelTags`.
 
-**Skipped PRs:** any PR with a skip label (`skip-changelog`, `no-changelog`), `skip: true` in the Changelog section, or a bot author.
+**Skipped PRs:** any PR with a skip label (`skip-changelog`, `no-changelog`), `skip: true` in the entry header, or a bot author.
 
 ## Entry format
 
@@ -289,9 +293,9 @@ An entry in `changelog.json`, with some fields left out:
 ```text
 shiplog init [--force]
 shiplog new <title> [--type T] [--stage S] [--date YYYY-MM-DD]
-shiplog ingest --pr <n> [--repo owner/name] [--file pr.json] [--force] [--allow-unmerged]
+shiplog ingest --pr <n> [--repo owner/name] [--file pr.json] [--draft entry.md] [--force] [--allow-unmerged]
 shiplog backfill [--limit 30] [--base main] [--repo owner/name]
-shiplog preview (--pr <n> [--repo owner/name] | --file pr.json) [--strict] [--format markdown|json]
+shiplog preview (--pr <n> [--repo owner/name] | --file pr.json) [--draft entry.md] [--strict] [--format markdown|json]
 shiplog build [--out site] [--base /] [--url https://...] [--drafts]
 shiplog check
 shiplog serve [--dir site] [--port 4321] [--base /]
@@ -299,16 +303,16 @@ shiplog serve [--dir site] [--port 4321] [--base /]
 Global: --root <dir>  --entries <dir>  --help  --version
 ```
 
-| Command    | What it does                                                                                                                                                                           |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `init`     | Scaffolds config, PR template and workflows                                                                                                                                            |
-| `new`      | Creates a hand-written entry dated today                                                                                                                                               |
-| `ingest`   | Turns one merged PR into an entry. `--file` takes the JSON of `gh pr view --json number,title,body,url,mergedAt,mergeCommit,author,labels,files`                                       |
-| `backfill` | Ingests recent merged PRs, skipping ones that already have entries                                                                                                                     |
-| `preview`  | Prints the entry a PR would produce. `--strict` exits 1 on warnings                                                                                                                    |
-| `build`    | Renders the site, entry pages, `feed.xml`, `feed.json` and `sitemap.xml`                                                                                                               |
-| `check`    | Validates config and every entry, then renders the site in memory and checks every internal link, the JSON-LD and `changelog.json` against its schema; exits 1 with a list of problems |
-| `serve`    | Serves a built site locally                                                                                                                                                            |
+| Command    | What it does                                                                                                                                                                                                        |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `init`     | Scaffolds config, workflows and the agent skill                                                                                                                                                                     |
+| `new`      | Creates a hand-written entry dated today                                                                                                                                                                            |
+| `ingest`   | Turns one merged PR into an entry from its `.shiplog/` file, else the `--draft` file, else its title. `--file` takes the JSON of `gh pr view --json number,title,body,url,mergedAt,mergeCommit,author,labels,files` |
+| `backfill` | Ingests recent merged PRs, skipping ones that already have entries                                                                                                                                                  |
+| `preview`  | Prints the entry a PR would produce. `--strict` exits 1 on warnings                                                                                                                                                 |
+| `build`    | Renders the site, entry pages, `feed.xml`, `feed.json` and `sitemap.xml`                                                                                                                                            |
+| `check`    | Validates config, every entry and every `.shiplog/` file, then renders the site in memory and checks every internal link, the JSON-LD and `changelog.json` against its schema; exits 1 with a list of problems      |
+| `serve`    | Serves a built site locally                                                                                                                                                                                         |
 
 `ingest`, `backfill` and `preview --pr` use the [GitHub CLI](https://cli.github.com). Locally they use your `gh auth login`; in Actions they use `GH_TOKEN`.
 
@@ -321,6 +325,7 @@ Global: --root <dir>  --entries <dir>  --help  --version
     pr: ''
     branch: shiplog
     strict: false
+    anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
     working-directory: .
     deploy: pages
 ```
@@ -332,6 +337,7 @@ Global: --root <dir>  --entries <dir>  --help  --version
 | `branch`            | `shiplog`        | Branch storing `changelog/`. Set it to `main` to keep entries next to your code |
 | `strict`            | `false`          | Preview only: fail when the entry has warnings                                  |
 | `comment`           | `false`          | Preview only: also post the preview as one PR comment, updated on every run     |
+| `anthropic-api-key` | empty            | Publish only: Claude writes the entry when the PR adds no `.shiplog/` file      |
 | `token`             | `github.token`   | Token for the GitHub CLI                                                        |
 | `working-directory` | `.`              | Where `shiplog.config.json` lives                                               |
 | `deploy`            | `pages`          | `pages` builds for GitHub Pages; `none` only builds, for any other host         |

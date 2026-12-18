@@ -10,7 +10,6 @@ const TEMPLATE_ROOT = new URL('../templates/', import.meta.url);
 
 const SCAFFOLD: ReadonlyArray<{ readonly from: string; readonly to: string }> = [
   { from: 'shiplog.config.json', to: 'shiplog.config.json' },
-  { from: 'pull_request_template.md', to: '.github/pull_request_template.md' },
   { from: 'workflows/shiplog.yml', to: '.github/workflows/shiplog.yml' },
   { from: 'workflows/shiplog-preview.yml', to: '.github/workflows/shiplog-preview.yml' },
   {

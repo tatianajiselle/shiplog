@@ -19,13 +19,17 @@ inputs:
     required: false
     default: shiplog
   strict:
-    description: In preview mode, fail the step when the entry has warnings such as a missing Behavior change section.
+    description: In preview mode, fail the step when the entry has warnings, such as a pull request with no .shiplog/ file.
     required: false
     default: 'false'
   comment:
     description: In preview mode, also post the preview as one pull request comment that is updated on every run. Needs pull-requests write permission. Skipped for pull requests from forks.
     required: false
     default: 'false'
+  anthropic-api-key:
+    description: In publish mode, an Anthropic API key. When set, Claude writes the entry from the merged pull request unless the pull request adds a .shiplog/ file. Leave empty to use the pull request title instead.
+    required: false
+    default: ''
   token:
     description: Token used by the GitHub CLI to read pull requests.
     required: false
@@ -211,16 +215,13 @@ runs:
         mkdir -p "$data/changelog"
         echo "dir=$data" >> "$GITHUB_OUTPUT"
 
-    - name: Ingest pull request
-      id: ingest
+    - name: Find pull request
+      id: find
       if: inputs.command == 'publish'
       shell: bash
       env:
         GH_TOKEN: ${{ inputs.token }}
         INPUT_PR: ${{ inputs.pr }}
-        INPUT_BRANCH: ${{ inputs.branch }}
-        INPUT_WORKDIR: ${{ inputs.working-directory }}
-        DATA_DIR: ${{ steps.data.outputs.dir }}
         REPO: ${{ github.repository }}
       run: |
         set -euo pipefail
@@ -229,6 +230,67 @@ runs:
           pr="$(gh api "repos/$REPO/commits/$GITHUB_SHA/pulls" \
             --jq '[.[] | select(.merged_at != null)][0].number // empty')"
         fi
+        has_file=false
+        if [[ -n "$pr" ]] && gh pr view "$pr" --repo "$REPO" --json files --jq '.files[].path' \
+          | grep -qE '^\.shiplog/[^/]+\.md$'; then
+          has_file=true
+        fi
+        echo "pr=$pr" >> "$GITHUB_OUTPUT"
+        echo "has_file=$has_file" >> "$GITHUB_OUTPUT"
+
+    - name: Prepare Claude prompt
+      id: prompt
+      if: inputs.command == 'publish' && inputs.anthropic-api-key != '' && steps.find.outputs.pr != '' && steps.find.outputs.has_file != 'true'
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        PR: ${{ steps.find.outputs.pr }}
+        REPO: ${{ github.repository }}
+      run: |
+        set -euo pipefail
+        draft="$GITHUB_WORKSPACE/.shiplog-draft.md"
+        rm -f "$draft"
+        delimiter="shiplog_$(openssl rand -hex 16)"
+        {
+          echo "draft=$draft"
+          echo "text<<$delimiter"
+          echo "Write the shiplog entry for pull request #$PR in $REPO. It is already merged."
+          echo
+          echo "Follow the generate-shiplog skill below. Read the pull request with \`gh pr view $PR\` and \`gh pr diff $PR\`, and read files in this checkout as needed. Nobody can answer questions, so do not ask any."
+          echo
+          echo "Write the entry to $draft and nothing else. Do not commit, push or edit the pull request."
+          echo
+          echo "<skill>"
+          awk 'seen >= 2 { print } /^---$/ { seen++ }' "$ACTION_PATH/templates/skills/generate-shiplog/SKILL.md"
+          echo "</skill>"
+          echo "$delimiter"
+        } >> "$GITHUB_OUTPUT"
+
+    - name: Write entry with Claude
+      if: steps.prompt.outcome == 'success'
+      continue-on-error: true
+      uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23
+      with:
+        anthropic_api_key: ${{ inputs.anthropic-api-key }}
+        github_token: ${{ inputs.token }}
+        prompt: ${{ steps.prompt.outputs.text }}
+        claude_args: --allowedTools "Read,Grep,Glob,Write,Bash(gh pr view:*),Bash(gh pr diff:*)" --max-turns 30
+
+    - name: Ingest pull request
+      id: ingest
+      if: inputs.command == 'publish'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        PR: ${{ steps.find.outputs.pr }}
+        INPUT_BRANCH: ${{ inputs.branch }}
+        INPUT_WORKDIR: ${{ inputs.working-directory }}
+        DATA_DIR: ${{ steps.data.outputs.dir }}
+        DRAFT: ${{ steps.prompt.outputs.draft }}
+        REPO: ${{ github.repository }}
+      run: |
+        set -euo pipefail
+        pr="$PR"
         if [[ -z "$pr" ]]; then
           echo "No merged pull request for this run; rebuilding the site only."
           echo "entry=" >> "$GITHUB_OUTPUT"
@@ -236,7 +298,13 @@ runs:
         fi
         cd "$GITHUB_WORKSPACE"
         cd "$INPUT_WORKDIR"
-        node "$SHIPLOG_CLI" ingest --pr "$pr" --repo "$REPO" --root . --entries "$DATA_DIR/changelog"
+        args=(ingest --pr "$pr" --repo "$REPO" --root . --entries "$DATA_DIR/changelog")
+        if [[ -n "$DRAFT" && -s "$DRAFT" ]]; then
+          args+=(--draft "$DRAFT")
+        elif [[ -n "$DRAFT" ]]; then
+          echo "::warning::Claude did not write an entry for #$pr, so it uses the pull request title."
+        fi
+        node "$SHIPLOG_CLI" "${args[@]}"
         git -C "$DATA_DIR" add -A changelog
         mapfile -t changed_files < <(git -C "$DATA_DIR" diff --cached --name-only -- changelog)
         changed="${changed_files[0]:-}"
