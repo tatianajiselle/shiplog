@@ -3,6 +3,8 @@ export { CONFIG_FILE, configSchema, loadConfig, parseConfig, type Config } from 
 export { groupByDay, loadEntries, parseEntry, sortEntries, type DayGroup } from './entries.js';
 export { ShiplogError } from './errors.js';
 export { fetchPullRequest, listMergedPullRequests } from './github.js';
+export { GitLabClient, mergeRequestToPullRequest, type GitLabOptions } from './gitlab.js';
+export { selectHost, type Host, type HostName } from './host.js';
 export { ingestPullRequest, renderEntryFile, type IngestResult } from './ingest.js';
 export {
   computeFootprint,
@@ -25,6 +27,7 @@ export {
   CHANGE_TYPES,
   STAGES,
   frontmatterSchema,
+  pullRequestRef,
   type ChangeType,
   type Entry,
   type Frontmatter,

@@ -51,6 +51,8 @@ Then, in your repository settings, set **Pages → Source** to **GitHub Actions*
 
 To have Claude write each entry, add an `ANTHROPIC_API_KEY` repository secret. Without it, an entry uses the PR title unless the PR commits a `.shiplog/` file.
 
+On GitLab, run `init --gitlab` instead. See [GitLab CI](#gitlab-ci).
+
 To seed your shiplog with your history:
 
 ```sh
@@ -290,32 +292,38 @@ An entry in `changelog.json`, with some fields left out:
 ## CLI
 
 ```text
-shiplog init [--force]
+shiplog init [--gitlab] [--force]
 shiplog new <title> [--type T] [--stage S] [--date YYYY-MM-DD]
-shiplog draft (--pr <n> [--repo owner/name] | --file pr.json --diff pr.diff) [--out entry.md] [--model M] [--budget 1] [--force]
-shiplog ingest --pr <n> [--repo owner/name] [--file pr.json] [--draft entry.md] [--force] [--allow-unmerged]
-shiplog backfill [--limit 30] [--base main] [--repo owner/name]
-shiplog preview (--pr <n> [--repo owner/name] | --file pr.json) [--draft entry.md] [--strict] [--format markdown|json]
+shiplog draft (--pr <n> | --commit <sha> | --file pr.json --diff pr.diff) [--out entry.md] [--model M] [--budget 1] [--force]
+shiplog ingest (--pr <n> | --commit <sha> | --file pr.json) [--draft entry.md] [--force] [--allow-unmerged]
+shiplog backfill [--limit 30] [--base main]
+shiplog preview (--pr <n> | --file pr.json) [--draft entry.md] [--strict] [--comment] [--format markdown|json]
 shiplog build [--out site] [--base /] [--url https://...] [--drafts]
 shiplog check
 shiplog serve [--dir site] [--port 4321] [--base /]
 
 Global: --root <dir>  --entries <dir>  --help  --version
+Pull request commands: --repo owner/name  --host github|gitlab
 ```
 
 | Command    | What it does                                                                                                                                                                                                                                                 |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `init`     | Scaffolds config, workflows and the agent skill                                                                                                                                                                                                              |
+| `init`     | Scaffolds config, CI files and the agent skill. `--gitlab` writes GitLab CI files instead of GitHub workflows                                                                                                                                                |
 | `new`      | Creates a hand-written entry dated today                                                                                                                                                                                                                     |
 | `draft`    | Has Claude Code (`claude`, or `$SHIPLOG_CLAUDE`) write the entry for a PR from the generate-shiplog skill and the diff, checks it and prints it or writes `--out`. Does nothing when the PR adds a `.shiplog/` file. `--budget` caps the spend in US dollars |
 | `ingest`   | Turns one merged PR into an entry from its `.shiplog/` file, else the `--draft` file, else its title. `--file` takes the JSON of `gh pr view --json number,title,url,mergedAt,mergeCommit,author,labels,files`                                               |
 | `backfill` | Ingests recent merged PRs, skipping ones that already have entries                                                                                                                                                                                           |
-| `preview`  | Prints the entry a PR would produce. `--strict` exits 1 on warnings                                                                                                                                                                                          |
+| `preview`  | Prints the entry a PR would produce. `--strict` exits 1 on warnings. `--comment` also posts it as one PR comment, updated on later runs                                                                                                                      |
 | `build`    | Renders the site, entry pages, `feed.xml`, `feed.json` and `sitemap.xml`                                                                                                                                                                                     |
 | `check`    | Validates config, every entry and every `.shiplog/` file, then renders the site in memory and checks every internal link, the JSON-LD and `changelog.json` against its schema; exits 1 with a list of problems                                               |
 | `serve`    | Serves a built site locally                                                                                                                                                                                                                                  |
 
-`draft`, `ingest`, `backfill` and `preview --pr` use the [GitHub CLI](https://cli.github.com). Locally they use your `gh auth login`; in Actions they use `GH_TOKEN`.
+`--commit <sha>` finds the merged PR for a commit, so a pipeline on `main` can pass the commit it runs for. When the commit has no merged PR, `draft` and `ingest` do nothing and exit 0.
+
+`draft`, `ingest`, `backfill` and `preview` read pull requests from GitHub, or from GitLab when `--host gitlab` is passed or `GITLAB_CI` is `true`.
+
+- **GitHub:** they use the [GitHub CLI](https://cli.github.com). Locally that is your `gh auth login`; in Actions it is `GH_TOKEN`.
+- **GitLab:** they call the GitLab API at `$CI_API_V4_URL`, or `$GITLAB_URL/api/v4` (default `https://gitlab.com`), with `$GITLAB_TOKEN`. `--repo` takes the project path, such as `group/subgroup/name`, and in CI it defaults to the current project.
 
 ## GitHub Action
 
@@ -365,6 +373,38 @@ With `deploy: none` the action writes the entry and builds the site, then hands 
   env:
     CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
 ```
+
+## GitLab CI
+
+```sh
+npx github:tatianajiselle/shiplog init --gitlab
+```
+
+This writes `.gitlab/shiplog.yml` and includes it from `.gitlab-ci.yml`. If `.gitlab-ci.yml` already exists, `init` asks you to add the include yourself:
+
+```yaml
+include:
+  - local: .gitlab/shiplog.yml
+```
+
+It adds two jobs:
+
+| Job               | Runs on                      | What it does                                                                                                                                          |
+| ----------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `shiplog-preview` | Merge request pipelines      | Posts the would-be entry as one merge request comment and updates it on every push. Allowed to fail                                                   |
+| `pages`           | Pushes to the default branch | Finds the merge request for the commit, has Claude write the entry if needed, pushes it to the `shiplog` branch, and deploys the site to GitLab Pages |
+
+The jobs use the default `test` and `deploy` stages. Add these CI/CD variables under **Settings → CI/CD → Variables**:
+
+| Variable                | Needed for        | Value                                                                                                                                   |
+| ----------------------- | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `GITLAB_TOKEN`          | `pages`           | Project access token, Developer role, `api` and `write_repository` scopes. Mark it masked and protected                                 |
+| `ANTHROPIC_API_KEY`     | `pages`, optional | Claude writes the entry when the merge request adds no `.shiplog/` file. Mark it masked and protected                                   |
+| `SHIPLOG_PREVIEW_TOKEN` | `shiplog-preview` | Project access token, Reporter role, `api` scope. Masked but not protected, because merge request pipelines run on unprotected branches |
+
+The previews get their own token because a merge request pipeline can run changed CI code. That token can read the project and post comments, but it can't push. Leave it unset to skip previews.
+
+The entry push uses `-o ci.skip`, so it doesn't start a pipeline on the `shiplog` branch. `SHIPLOG_BRANCH` and `SHIPLOG_VERSION` in the file change the branch and the shiplog version.
 
 ## Local development
 

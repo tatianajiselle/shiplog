@@ -85,3 +85,47 @@ export async function listMergedPullRequests(
     .filter((value) => Number.isInteger(value) && value > 0)
     .sort((a, b) => a - b);
 }
+
+function apiRepo(repo: string | undefined): string {
+  return repo ?? '{owner}/{repo}';
+}
+
+export async function findPullRequestForCommit(
+  sha: string,
+  repo: string | undefined,
+  runner: Runner = ghRunner,
+): Promise<number | undefined> {
+  const stdout = await runner([
+    'api',
+    `repos/${apiRepo(repo)}/commits/${sha}/pulls`,
+    '--jq',
+    '[.[] | select(.merged_at != null)][0].number // empty',
+  ]);
+  const number = Number(stdout.trim());
+  return Number.isInteger(number) && number > 0 ? number : undefined;
+}
+
+export async function upsertPullRequestComment(
+  number: number,
+  body: string,
+  marker: string,
+  repo: string | undefined,
+  runner: Runner = ghRunner,
+): Promise<'posted' | 'updated'> {
+  const base = `repos/${apiRepo(repo)}/issues`;
+  const ids = await runner([
+    'api',
+    '--paginate',
+    `${base}/${String(number)}/comments`,
+    '--jq',
+    `.[] | select(.user.type == "Bot" and (.body | startswith(${JSON.stringify(marker)}))) | .id`,
+  ]);
+  const id = ids.trim().split('\n')[0];
+  const text = `${marker}\n\n${body}`;
+  if (id) {
+    await runner(['api', '-X', 'PATCH', `${base}/comments/${id}`, '-f', `body=${text}`]);
+    return 'updated';
+  }
+  await runner(['api', '-X', 'POST', `${base}/${String(number)}/comments`, '-f', `body=${text}`]);
+  return 'posted';
+}

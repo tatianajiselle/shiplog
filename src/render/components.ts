@@ -5,6 +5,7 @@ import {
   CHANGE_TYPE_LABELS,
   isCompare,
   isDiagram,
+  pullRequestRef,
   STAGE_LABELS,
 } from '../schema.js';
 import type {
@@ -345,7 +346,7 @@ function searchText(ctx: RenderContext, entry: Entry): string {
     ...entry.data.tags,
     ...entry.data.authors,
     ...entry.data.footprint.map((area) => area.area),
-    entry.data.pr ? `#${entry.data.pr.number}` : '',
+    entry.data.pr ? pullRequestRef(entry.data.pr) : '',
   ]
     .join(' ')
     .toLowerCase()
@@ -370,7 +371,7 @@ export function entryCard(ctx: RenderContext, entry: Entry): SafeHtml {
     <header class="entry-head">
       ${badges(entry)}
       <p class="entry-meta">
-        ${data.pr ? html`<span>#${data.pr.number}</span>` : ''}
+        ${data.pr ? html`<span>${pullRequestRef(data.pr)}</span>` : ''}
         ${data.authors.length > 0 ? html`<span>${authorList(ctx, entry, false)}</span>` : ''}
       </p>
     </header>
@@ -410,8 +411,8 @@ export function factList(ctx: RenderContext, entry: Entry): SafeHtml {
     facts.push({
       label: 'Pull request',
       value: data.pr.title
-        ? html`<a href="${data.pr.url}">#${data.pr.number}</a> ${data.pr.title}`
-        : html`<a href="${data.pr.url}">#${data.pr.number}</a>`,
+        ? html`<a href="${data.pr.url}">${pullRequestRef(data.pr)}</a> ${data.pr.title}`
+        : html`<a href="${data.pr.url}">${pullRequestRef(data.pr)}</a>`,
     });
   }
   if (data.commit) {
