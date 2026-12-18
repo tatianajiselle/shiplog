@@ -14,7 +14,7 @@ Commit logs and changelogs say what changed in the code. A shiplog records what 
   </picture>
 </p>
 
-- **Behavior first.** The `## Behavior change` section of a PR becomes the entry's summary, and a preview check can block PRs that skip it. Refactors say "No behavior change" and land under the hood.
+- **Behavior first.** The headline of a PR's `## Behavior change` section becomes the entry's title, and a preview check can block PRs that skip it. Refactors say "No behavior change" and land under the hood.
 - **Visual MRs.** Paste screenshots into a Before/After table and the entry gets an accessible comparison slider.
 - **Diagrams for changes you can't screenshot.** Mermaid blocks render as diagrams that follow the theme, and a Before/After pair sits side by side.
 - **System footprint.** Changed files map to named areas of your codebase (or top-level directories), drawn as a proportional bar.
@@ -74,12 +74,14 @@ Open PRs get a **Shiplog preview** job whose summary shows the entry exactly as 
 
 ## Writing a good PR
 
-**Behavior change** is the one section that matters most: what behaves differently after the merge, for people or for the system. **Why** is optional.
+**Behavior change** is the one section that matters most: what behaves differently after the merge, for people or for the system. Open it with a one-line headline, which becomes the entry title, and put the before and after in the next paragraph, which becomes the summary. The PR title stays on the entry page next to the PR link. **Why** is optional.
 
 ```md
 ## Behavior change
 
-Search returns in under 300 ms for workspaces of any size. It used to take several seconds and often timed out.
+Search returns in under 300 ms on any workspace.
+
+Results used to take several seconds on large workspaces and often timed out.
 
 ## Why
 
@@ -106,13 +108,13 @@ audience: users
 tags: search, performance
 ```
 
-| Section              | Aliases                                  | Becomes                                                                                      |
-| -------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `## Behavior change` | Intent, Behavior, Impact                 | First paragraph is the summary; full text kept. "No behavior change" tags the entry internal |
-| `## Why`             | Motivation, Context, Problem, Background | Optional; kept after the behavior change                                                     |
-| `## What changed`    | Changes, Summary, Description            | Entry body                                                                                   |
-| `## Visuals`         | Screenshots, Before after, Demo          | Slider for Before/After tables, figures for the rest                                         |
-| `## Changelog`       | Release notes                            | Type, stage, tags, summary and title overrides                                               |
+| Section              | Aliases                                  | Becomes                                                                                         |
+| -------------------- | ---------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `## Behavior change` | Intent, Behavior, Impact                 | Headline is the title, next paragraph the summary. "No behavior change" tags the entry internal |
+| `## Why`             | Motivation, Context, Problem, Background | Optional; kept after the behavior change                                                        |
+| `## What changed`    | Changes, Summary, Description            | Entry body                                                                                      |
+| `## Visuals`         | Screenshots, Before after, Demo          | Slider for Before/After tables, figures for the rest                                            |
+| `## Changelog`       | Release notes                            | Type, stage, tags, summary and title overrides                                                  |
 
 Images pasted by GitHub as `<img>` tags work. Outside a table, `Before:` and `After:` labels also pair two images, or two Mermaid diagrams:
 
@@ -200,7 +202,7 @@ visuals:
 | `summary`   | yes      | One or two sentences on what behaves differently, up to 400 characters                                                                                          |
 | `tags`      | no       | Lowercase letters, digits and dashes                                                                                                                            |
 | `authors`   | no       | GitHub logins or names                                                                                                                                          |
-| `pr`        | no       | `{ number, url }`; one entry per PR                                                                                                                             |
+| `pr`        | no       | `{ number, url, title? }`; one entry per PR. `title` is the PR title                                                                                            |
 | `commit`    | no       | Merge commit sha                                                                                                                                                |
 | `footprint` | no       | `[{ area, files, additions, deletions }]`                                                                                                                       |
 | `visuals`   | no       | `[{ before, after, caption?, alt? }]`, `[{ src, caption?, alt? }]` or `[{ diagram, caption?, alt? }]`, where `diagram` is Mermaid source or `{ before, after }` |

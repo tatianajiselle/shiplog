@@ -2,6 +2,8 @@
 
 <!-- What behaves differently now? -->
 
+Search results appear while you type.
+
 People abandon search when results take a second to show up. This makes results appear while typing so finding a project feels instant.
 
 Second paragraph with more context.

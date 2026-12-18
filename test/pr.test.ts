@@ -130,10 +130,10 @@ describe('pullRequestToEntry', () => {
       ),
     );
 
-    expect(entry.filename).toBe('2026-12-02-pr-42-instant-results-while-typing.md');
+    expect(entry.filename).toBe('2026-12-02-pr-42-search-results-appear-while-you-type.md');
     expect(entry.warnings).toEqual([]);
     expect(entry.data).toMatchObject({
-      title: 'Instant results while typing',
+      title: 'Search results appear while you type',
       date: '2026-12-02',
       type: 'improvement',
       stage: 'beta',
@@ -168,25 +168,26 @@ describe('pullRequestToEntry', () => {
         config(),
       ),
     );
-    expect(entry.data.summary).toBe('Fixes the flaky login redirect.');
-    expect(entry.body.startsWith('## Behavior change\n\nFixes the flaky login redirect.')).toBe(
-      true,
-    );
+    expect(entry.data.title).toBe('Fixes the flaky login redirect');
+    expect(entry.data.summary).toBe('Details here.');
+    expect(entry.body).toBe('## Behavior change\n\nDetails here.');
   });
 
   it('keeps only behavior change, why and what changed in the body of a templated pull request', () => {
     const entry = entryOf(
       pullRequestToEntry(
         pr({
-          body: '## Behavior change\n\nIt works now.\n\n## Why\n\nIt did not.\n\n## What changed\n\n- One thing\n\n## Migration\n\nSteps.\n\n## Rollout\n\nFlag.\n\n## Notes\n\nMore.',
+          body: '## Behavior change\n\nIt works now.\n\nIt used to fail.\n\n## Why\n\nIt did not.\n\n## What changed\n\n- One thing\n\n## Migration\n\nSteps.\n\n## Rollout\n\nFlag.\n\n## Notes\n\nMore.',
         }),
         config(),
       ),
     );
     expect(entry.body).toBe(
-      '## Behavior change\n\nIt works now.\n\n## Why\n\nIt did not.\n\n## What changed\n\n- One thing',
+      '## Behavior change\n\nIt used to fail.\n\n## Why\n\nIt did not.\n\n## What changed\n\n- One thing',
     );
-    expect(entry.data.summary).toBe('It works now.');
+    expect(entry.data.title).toBe('It works now');
+    expect(entry.data.summary).toBe('It used to fail.');
+    expect(entry.data.pr?.title).toBe('Instant results while typing');
   });
 
   it('reads an Intent section as the behavior change', () => {
@@ -196,8 +197,19 @@ describe('pullRequestToEntry', () => {
         config(),
       ),
     );
-    expect(entry.body.startsWith('## Behavior change\n\nIt works now.')).toBe(true);
-    expect(entry.data.summary).toBe('It works now.');
+    expect(entry.data.title).toBe('It works now');
+    expect(entry.data.summary).toBe('x');
+    expect(entry.body).toBe('## What changed\n\n- x');
+  });
+
+  it('keeps the PR title and warns when the behavior change has no short headline', () => {
+    const long = 'Search results now appear while you type, '.repeat(4).trim();
+    const entry = entryOf(
+      pullRequestToEntry(pr({ body: `## Behavior change\n\n${long}` }), config()),
+    );
+    expect(entry.data.title).toBe('Instant results while typing');
+    expect(entry.data.summary.startsWith('Search results now appear')).toBe(true);
+    expect(entry.warnings.some((warning) => warning.includes('headline'))).toBe(true);
   });
 
   it('tags "No behavior change" as internal and summarises what changed instead', () => {

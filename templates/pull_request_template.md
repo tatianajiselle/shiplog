@@ -1,6 +1,6 @@
 ## Behavior change
 
-<!-- What behaves differently after this merges, for people or for the system? Describe the before and after, not the implementation. Write "No behavior change" for refactors, docs and tests. The first paragraph becomes the shiplog summary. -->
+<!-- Open with a one-line headline of what behaves differently, for people or for the system. It becomes the shiplog title. Put the before and after in the next paragraph; it becomes the summary. Describe behavior, not the implementation. Write "No behavior change" for refactors, docs and tests. -->
 
 ## Why
 
@@ -20,7 +20,7 @@
 
 ## Changelog
 
-<!-- Tick the one type that fits best. Optional lines: "stage:" (alpha, beta or ga), "audience:" (users, developers, operators; overrides the areas' audiences), "tags:" (comma separated, such as performance or internal), "summary:" (replaces the first paragraph of Behavior change), "title:" (replaces the PR title). Add "skip: true" or the skip-changelog label to leave this PR out. -->
+<!-- Tick the one type that fits best. Optional lines: "stage:" (alpha, beta or ga), "audience:" (users, developers, operators; overrides the areas' audiences), "tags:" (comma separated, such as performance or internal), "summary:" (replaces the line under the title), "title:" (replaces the headline). Add "skip: true" or the skip-changelog label to leave this PR out. -->
 
 - [ ] Feature
 - [ ] Bug fix
