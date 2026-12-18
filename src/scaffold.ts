@@ -1,4 +1,4 @@
-import { access, copyFile, mkdir, writeFile } from 'node:fs/promises';
+import { access, appendFile, copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { ShiplogError } from './errors.js';
 import { serializeFrontmatter } from './frontmatter.js';
@@ -13,11 +13,15 @@ const SCAFFOLD: readonly { readonly from: string; readonly to: string }[] = [
   { from: 'pull_request_template.md', to: '.github/pull_request_template.md' },
   { from: 'workflows/shiplog.yml', to: '.github/workflows/shiplog.yml' },
   { from: 'workflows/shiplog-preview.yml', to: '.github/workflows/shiplog-preview.yml' },
+  {
+    from: 'skills/generate-shiplog/SKILL.md',
+    to: '.claude/skills/generate-shiplog/SKILL.md',
+  },
 ];
 
 export interface ScaffoldResult {
   readonly file: string;
-  readonly status: 'created' | 'exists' | 'overwritten';
+  readonly status: 'created' | 'exists' | 'overwritten' | 'updated';
 }
 
 async function exists(file: string): Promise<boolean> {
@@ -49,7 +53,21 @@ export async function init(root: string, force = false): Promise<ScaffoldResult[
     await writeFile(keep, '');
     results.push({ file: 'changelog/media/.gitkeep', status: 'created' });
   }
+  results.push(await addAgentsNote(root));
   return results;
+}
+
+async function addAgentsNote(root: string): Promise<ScaffoldResult> {
+  const file = path.join(root, 'AGENTS.md');
+  const note = await readFile(new URL('AGENTS.md', TEMPLATE_ROOT), 'utf8');
+  if (!(await exists(file))) {
+    await writeFile(file, note);
+    return { file: 'AGENTS.md', status: 'created' };
+  }
+  const current = await readFile(file, 'utf8');
+  if (current.includes('generate-shiplog')) return { file: 'AGENTS.md', status: 'exists' };
+  await appendFile(file, `${current.endsWith('\n') ? '' : '\n'}\n${note}`);
+  return { file: 'AGENTS.md', status: 'updated' };
 }
 
 export interface NewEntryOptions {

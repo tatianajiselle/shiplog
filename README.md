@@ -36,13 +36,15 @@ npx github:tatianajiselle/shiplog init
 
 This scaffolds the following files and never overwrites without `--force`:
 
-| File                                    | Purpose                                                             |
-| --------------------------------------- | ------------------------------------------------------------------- |
-| `shiplog.config.json`                   | Site title, areas of your codebase, ingest rules                    |
-| `.github/pull_request_template.md`      | The Behavior change / Why / What changed / Visuals / Changelog form |
-| `.github/workflows/shiplog.yml`         | Ingests each merged PR and deploys to GitHub Pages                  |
-| `.github/workflows/shiplog-preview.yml` | Renders the would-be entry on every open PR                         |
-| `changelog/media/.gitkeep`              | Home for images you commit alongside entries                        |
+| File                                       | Purpose                                                               |
+| ------------------------------------------ | --------------------------------------------------------------------- |
+| `shiplog.config.json`                      | Site title, areas of your codebase, ingest rules                      |
+| `.github/pull_request_template.md`         | The Behavior change / Why / What changed / Visuals / Changelog form   |
+| `.github/workflows/shiplog.yml`            | Ingests each merged PR and deploys to GitHub Pages                    |
+| `.github/workflows/shiplog-preview.yml`    | Renders the would-be entry on every open PR                           |
+| `changelog/media/.gitkeep`                 | Home for images you commit alongside entries                          |
+| `.claude/skills/generate-shiplog/SKILL.md` | Agent skill that drafts PR descriptions in this format                |
+| `AGENTS.md`                                | Points other coding agents at the skill (appended if the file exists) |
 
 Then, in your repository settings, set **Pages → Source** to **GitHub Actions**. Merge a PR and your shiplog goes live.
 
@@ -75,6 +77,8 @@ Open PRs get a **Shiplog preview** job whose summary shows the entry exactly as 
 ## Writing a good PR
 
 **Behavior change** is the one section that matters most: what behaves differently after the merge, for people or for the system. Open it with a one-line headline, which becomes the entry title, and put the before and after in the next paragraph, which becomes the summary. The PR title stays on the entry page next to the PR link. **Why** is optional.
+
+Agents can write it for you: `shiplog init` installs the `generate-shiplog` skill, which drafts every section from the diff, asks the author to confirm the behavior change, and loops on `shiplog preview` until there are no warnings.
 
 ```md
 ## Behavior change
