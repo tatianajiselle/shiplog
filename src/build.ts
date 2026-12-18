@@ -133,6 +133,7 @@ export async function buildSite(options: BuildOptions): Promise<BuildResult> {
     assets,
   });
 
+  await listMedia(entriesDir);
   await prepareOutDir(out, [root, entriesDir]);
   await Promise.all(
     files.map(async (file) => {
@@ -196,6 +197,11 @@ export async function listMedia(entriesDir: string): Promise<Array<string>> {
         continue;
       }
       const full = path.join(dir, entry.name);
+      if (entry.isSymbolicLink()) {
+        throw new ShiplogError(`${full} is a symbolic link`, [
+          'replace it with a regular file; shiplog does not copy links into the site',
+        ]);
+      }
       if (entry.isDirectory()) {
         await walk(full);
       } else if (entry.isFile()) {
