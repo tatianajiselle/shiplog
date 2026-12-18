@@ -9,7 +9,7 @@ Write the PR body that becomes a shiplog entry. Follow `.github/pull_request_tem
 
 ## Sections
 
-1. **Behavior change**: what behaves differently after the merge, before and after, as a user or caller sees it. Not the implementation. The first paragraph is the summary: one or two sentences. Write `No behavior change.` for refactors, docs, tests and CI.
+1. **Behavior change**: open with one short sentence, under 120 characters, saying what behaves differently now. It is the line under the title on the timeline. Before and after detail goes in a second paragraph. Describe what a user or caller sees, not the implementation. Write `No behavior change.` for refactors, docs, tests and CI.
 2. **Why**: optional. Take it from the linked issue or the author. Never guess. Leave it out if neither has one.
 3. **What changed**: short bullets from the diff.
 4. **Visuals**: the author's images, else snapshot images changed in the diff, else a Mermaid `Before:`/`After:` pair for a changed flow. Leave it out if there is nothing to show.
