@@ -1,0 +1,32 @@
+{
+  "title": "Shiplog",
+  "description": "What behaves differently in shiplog, and since when.",
+  "entries": "changelog",
+  "areas": [
+    { "name": "Site", "match": ["src/render/**", "src/client/**"], "audience": ["users"] },
+    {
+      "name": "Agent skill",
+      "match": ["templates/skills/**", "templates/AGENTS.md", ".claude/skills/**", "AGENTS.md"],
+      "audience": ["developers"]
+    },
+    {
+      "name": "Templates",
+      "match": ["templates/**", ".github/pull_request_template.md"],
+      "audience": ["developers"]
+    },
+    {
+      "name": "Action",
+      "match": ["action.yml", "scripts/bundle.mjs"],
+      "audience": ["operators"]
+    },
+    { "name": "CI", "match": [".github/**"], "audience": ["operators"] },
+    { "name": "Tests", "match": ["test/**"] },
+    { "name": "Demo", "match": ["examples/**"] },
+    { "name": "Docs", "match": ["docs/**", "**/*.md"], "audience": ["developers"] },
+    { "name": "CLI", "match": ["src/**"], "audience": ["developers"] },
+    {
+      "name": "Tooling",
+      "match": ["package.json", "package-lock.json", "*.config.*", "tsconfig*.json", ".*"]
+    }
+  ]
+}

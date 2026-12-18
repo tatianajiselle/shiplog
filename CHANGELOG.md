@@ -4,3 +4,4 @@ The changelog, the log of each change, lives in the release notes. The shiplog, 
 
 - Changelog: https://github.com/tatianajiselle/shiplog/releases
 - Shiplog: https://tatianajiselle.github.io/shiplog/
+- Demo: https://tatianajiselle.github.io/shiplog/demo/
