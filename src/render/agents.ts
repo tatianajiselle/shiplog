@@ -7,6 +7,7 @@ import {
   CHANGE_TYPES,
   isCompare,
   isDiagram,
+  pullRequestRef,
   STAGE_LABELS,
 } from '../schema.js';
 import type { Entry, FootprintArea, Visual } from '../schema.js';
@@ -264,7 +265,7 @@ function factLines(ctx: RenderContext, item: ApiEntry): Array<string> {
     ['Areas', areas.join('; ') || undefined],
     ['Tags', item.tags.join(', ') || undefined],
     ['Authors', item.authors.join(', ') || undefined],
-    ['Pull request', item.pr ? `[#${String(item.pr.number)}](${item.pr.url})` : undefined],
+    ['Pull request', item.pr ? `[${pullRequestRef(item.pr)}](${item.pr.url})` : undefined],
     ['Commit', item.commit],
     ['Web page', item.url],
   ];

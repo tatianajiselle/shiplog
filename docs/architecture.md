@@ -1,12 +1,12 @@
 # Architecture
 
-shiplog is a small TypeScript CLI with three jobs: turn pull requests into entries, validate entries, and render entries into a static site. The GitHub Action is a thin shell wrapper around the same CLI.
+shiplog is a small TypeScript CLI with three jobs: turn pull requests into entries, validate entries, and render entries into a static site. The GitHub Action and the GitLab CI template are thin shell wrappers around the same CLI.
 
 ## Data flow
 
 ```mermaid
 flowchart TD
-  PR[gh pr view --json] --> Parse[pr: .shiplog file, Claude draft or title, footprint]
+  PR[gh pr view or the GitLab API] --> Parse[pr: .shiplog file, Claude draft or title, footprint]
   Parse --> Write[ingest: write changelog/*.md]
   Hand[Hand-written entries] --> Load
   Write --> Load[entries: parse frontmatter + validate]
@@ -26,6 +26,9 @@ flowchart TD
 | `src/markdown-parts.ts`  | Plain-text summaries and truncation                                                 |
 | `src/source.ts`          | Finds and validates a pull request's `.shiplog/` file or Claude draft               |
 | `src/draft.ts`           | `shiplog draft`: runs Claude Code with the skill and the diff, checks the entry     |
+| `src/host.ts`            | One interface over GitHub and GitLab: read, diff, list, find by commit              |
+| `src/github.ts`          | GitHub through the `gh` CLI                                                         |
+| `src/gitlab.ts`          | GitLab REST client; maps a merge request to the pull request shape                  |
 | `src/pr.ts`              | Converts a GitHub pull request into an entry: type, title, summary, tags, footprint |
 | `src/api.ts`             | Zod schema for `changelog.json`; the published JSON Schema is generated from it     |
 | `src/render/`            | Escaping HTML templates, Markdown rendering, pages, feeds, stylesheet               |
@@ -39,7 +42,8 @@ flowchart TD
 
 - **Entries are files, not API calls at build time.** Builds are reproducible and offline, entries can be edited by hand, and history lives in git.
 - **A separate data branch.** The action commits entries to `shiplog` by default so it never needs to bypass branch protection on `main`, and it never triggers CI on the code branch.
-- **The GitHub CLI as the API client.** `gh pr view --json` returns a stable, documented shape, handles auth and pagination, and keeps shiplog free of an HTTP client and token handling.
+- **The GitHub CLI as the API client.** `gh pr view --json` returns a stable, documented shape and handles auth and pagination.
+- **GitLab through `fetch`.** GitLab CI images rarely have a GitLab CLI, so `src/gitlab.ts` calls the REST API directly and turns each merge request into the same pull request shape. Everything after that is shared.
 - **Errors are aggregated.** `check` and `build` report every invalid entry at once, with file and field, instead of stopping at the first.
 - **One schema for the JSON API.** `changelog.schema.json` is generated from the same zod schema the tests validate the output against, so the two cannot drift.
 - **No framework runtime.** Pages are rendered with tagged templates at build time. The browser script is progressive enhancement: without it, every entry is still visible and readable.

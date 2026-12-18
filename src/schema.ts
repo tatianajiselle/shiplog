@@ -157,3 +157,9 @@ export interface Entry {
   readonly data: Frontmatter;
   readonly body: string;
 }
+
+const MERGE_REQUEST_URL = /\/-\/merge_requests\/\d+\/?$/;
+
+export function pullRequestRef(pr: { readonly number: number; readonly url: string }): string {
+  return `${MERGE_REQUEST_URL.test(pr.url) ? '!' : '#'}${String(pr.number)}`;
+}

@@ -110,7 +110,9 @@ describe('scaffold', () => {
     const second = await init(dir);
     expect(second.every((result) => result.status === 'exists')).toBe(true);
     expect(await readFile(path.join(dir, 'shiplog.config.json'), 'utf8')).toBe('{"title":"Mine"}');
-    expect((await init(dir, true)).some((result) => result.status === 'overwritten')).toBe(true);
+    expect(
+      (await init(dir, { force: true })).some((result) => result.status === 'overwritten'),
+    ).toBe(true);
   });
 
   it('installs the generate-shiplog skill and points AGENTS.md at it once', async () => {

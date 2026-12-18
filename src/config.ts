@@ -63,7 +63,7 @@ export const configSchema = z.strictObject({
   basePath: z.string().default('/'),
   repo: z
     .string()
-    .regex(/^[\w.-]+\/[\w.-]+$/, 'must look like owner/name')
+    .regex(/^[\w.-]+(?:\/[\w.-]+)+$/, 'must look like owner/name or group/subgroup/name')
     .optional(),
   entries: z.string().min(1).default('changelog'),
   accent: hexColor.default('#7553ff'),

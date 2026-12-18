@@ -8,19 +8,40 @@ import { describeIssues } from './errors.js';
 
 const TEMPLATE_ROOT = new URL('../templates/', import.meta.url);
 
-const SCAFFOLD: ReadonlyArray<{ readonly from: string; readonly to: string }> = [
+export type CiHost = 'github' | 'gitlab';
+
+export const GITLAB_INCLUDE = '.gitlab/shiplog.yml';
+
+interface ScaffoldFile {
+  readonly from: string;
+  readonly to: string;
+}
+
+const COMMON: ReadonlyArray<ScaffoldFile> = [
   { from: 'shiplog.config.json', to: 'shiplog.config.json' },
-  { from: 'workflows/shiplog.yml', to: '.github/workflows/shiplog.yml' },
-  { from: 'workflows/shiplog-preview.yml', to: '.github/workflows/shiplog-preview.yml' },
   {
     from: 'skills/generate-shiplog/SKILL.md',
     to: '.claude/skills/generate-shiplog/SKILL.md',
   },
 ];
 
+const CI_FILES: Record<CiHost, ReadonlyArray<ScaffoldFile>> = {
+  github: [
+    { from: 'workflows/shiplog.yml', to: '.github/workflows/shiplog.yml' },
+    { from: 'workflows/shiplog-preview.yml', to: '.github/workflows/shiplog-preview.yml' },
+  ],
+  gitlab: [{ from: 'gitlab/shiplog.yml', to: GITLAB_INCLUDE }],
+};
+
+export interface InitOptions {
+  readonly force?: boolean;
+  readonly ci?: CiHost;
+}
+
 export interface ScaffoldResult {
   readonly file: string;
   readonly status: 'created' | 'exists' | 'overwritten' | 'updated';
+  readonly note?: string;
 }
 
 async function exists(file: string): Promise<boolean> {
@@ -32,9 +53,14 @@ async function exists(file: string): Promise<boolean> {
   }
 }
 
-export async function init(root: string, force = false): Promise<Array<ScaffoldResult>> {
+export async function init(
+  root: string,
+  options: InitOptions = {},
+): Promise<Array<ScaffoldResult>> {
+  const force = options.force ?? false;
+  const ci = options.ci ?? 'github';
   const results: Array<ScaffoldResult> = [];
-  for (const { from, to } of SCAFFOLD) {
+  for (const { from, to } of [...COMMON, ...CI_FILES[ci]]) {
     const target = path.join(root, to);
     const present = await exists(target);
     if (present && !force) {
@@ -53,8 +79,28 @@ export async function init(root: string, force = false): Promise<Array<ScaffoldR
     await writeFile(keep, '');
     results.push({ file: 'changelog/media/.gitkeep', status: 'created' });
   }
+  if (ci === 'gitlab') {
+    results.push(await addGitLabInclude(root));
+  }
   results.push(await addAgentsNote(root));
   return results;
+}
+
+async function addGitLabInclude(root: string): Promise<ScaffoldResult> {
+  const file = path.join(root, '.gitlab-ci.yml');
+  if (!(await exists(file))) {
+    await copyFile(new URL('gitlab/gitlab-ci.yml', TEMPLATE_ROOT), file);
+    return { file: '.gitlab-ci.yml', status: 'created' };
+  }
+  const current = await readFile(file, 'utf8');
+  if (current.includes(GITLAB_INCLUDE)) {
+    return { file: '.gitlab-ci.yml', status: 'exists' };
+  }
+  return {
+    file: '.gitlab-ci.yml',
+    status: 'exists',
+    note: `add "- local: ${GITLAB_INCLUDE}" under include:`,
+  };
 }
 
 async function addAgentsNote(root: string): Promise<ScaffoldResult> {

@@ -1,0 +1,50 @@
+variables:
+  SHIPLOG_BRANCH: shiplog
+  SHIPLOG_VERSION: v0
+
+pages:
+  image: node:22
+  stage: deploy
+  resource_group: shiplog
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  before_script:
+    - npm install --global --no-audit --no-fund --loglevel=error "github:tatianajiselle/shiplog#${SHIPLOG_VERSION}"
+  script:
+    - |
+      set -euo pipefail
+      tmp="$(mktemp -d)"
+      data="$tmp/data"
+      draft="$tmp/draft.md"
+      remote="${CI_SERVER_URL/:\/\//://oauth2:${GITLAB_PUBLISH_TOKEN}@}/${CI_PROJECT_PATH}.git"
+      git config --global user.name "shiplog"
+      git config --global user.email "shiplog@${CI_SERVER_HOST}"
+      if git ls-remote --exit-code --heads "$remote" "$SHIPLOG_BRANCH" > /dev/null; then
+        git clone --quiet --single-branch --branch "$SHIPLOG_BRANCH" "$remote" "$data"
+      else
+        git init --quiet --initial-branch "$SHIPLOG_BRANCH" "$data"
+        git -C "$data" remote add origin "$remote"
+      fi
+      mkdir -p "$data/changelog"
+      if [[ -n "${ANTHROPIC_API_KEY:-}" ]]; then
+        npm install --global --no-audit --no-fund --loglevel=error @anthropic-ai/claude-code@2.1.352
+        shiplog draft --commit "$CI_COMMIT_SHA" --out "$draft" || echo "Claude did not write an entry, so the merge request title is used."
+      fi
+      args=(ingest --commit "$CI_COMMIT_SHA" --entries "$data/changelog")
+      if [[ -s "$draft" ]]; then args+=(--draft "$draft"); fi
+      shiplog "${args[@]}"
+      git -C "$data" add -A changelog
+      if ! git -C "$data" diff --cached --quiet; then
+        git -C "$data" commit --quiet -m "chore(shiplog): add shiplog entry for ${CI_COMMIT_SHORT_SHA}"
+        if ! git -C "$data" push --quiet -o ci.skip origin "HEAD:refs/heads/$SHIPLOG_BRANCH"; then
+          git -C "$data" pull --quiet --rebase origin "$SHIPLOG_BRANCH"
+          git -C "$data" push --quiet -o ci.skip origin "HEAD:refs/heads/$SHIPLOG_BRANCH"
+        fi
+      fi
+      host="${CI_PAGES_URL#*://}"
+      base="${host#*/}"
+      if [[ "$base" == "$host" ]]; then base=""; fi
+      shiplog build --entries "$data/changelog" --out public --base "/$base" --url "$CI_PAGES_URL"
+  artifacts:
+    paths:
+      - public

@@ -85,3 +85,22 @@ export async function listMergedPullRequests(
     .filter((value) => Number.isInteger(value) && value > 0)
     .sort((a, b) => a - b);
 }
+
+function apiRepo(repo: string | undefined): string {
+  return repo ?? '{owner}/{repo}';
+}
+
+export async function findPullRequestForCommit(
+  sha: string,
+  repo: string | undefined,
+  runner: Runner = ghRunner,
+): Promise<number | undefined> {
+  const stdout = await runner([
+    'api',
+    `repos/${apiRepo(repo)}/commits/${sha}/pulls`,
+    '--jq',
+    '[.[] | select(.merged_at != null)][0].number // empty',
+  ]);
+  const number = Number(stdout.trim());
+  return Number.isInteger(number) && number > 0 ? number : undefined;
+}
