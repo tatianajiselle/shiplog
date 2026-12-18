@@ -5,12 +5,16 @@ import { isNotFound } from './config.js';
 import { describeIssues, ShiplogError } from './errors.js';
 import { parseFrontmatter } from './frontmatter.js';
 import type { GhPullRequest } from './pr.js';
-import { AUDIENCES, CHANGE_TYPES, STAGES, tag, visualSchema } from './schema.js';
+import { takeSection } from './markdown-parts.js';
+import { AUDIENCES, CHANGE_TYPES, STAGES, tag } from './schema.js';
+import type { Visual } from './schema.js';
+import { parseVisuals } from './visuals.js';
 
 export const SOURCE_DIR = '.shiplog';
 const SOURCE_FILE = /^\.shiplog\/[^/]+\.md$/;
 export const TITLE_MAX = 120;
 const SENTENCE_BREAK = /[.!?]\s+\S/;
+const VISUALS_HEADINGS = ['visuals', 'screenshots', 'before after'];
 
 const list = <T extends z.ZodType>(item: T) =>
   z.preprocess(
@@ -39,7 +43,6 @@ export const sourceHeaderSchema = z
     stage: z.enum(STAGES).optional(),
     audience: list(z.enum(AUDIENCES)).optional(),
     tags: list(tag).optional(),
-    visuals: z.array(visualSchema).optional(),
     skip: z.boolean().optional(),
   })
   .superRefine((value, ctx) => {
@@ -57,7 +60,12 @@ export type SourceHeader = z.output<typeof sourceHeaderSchema>;
 
 export type WrittenEntry =
   | { readonly skip: true }
-  | { readonly skip: false; readonly header: SourceHeader; readonly body: string };
+  | {
+      readonly skip: false;
+      readonly header: SourceHeader;
+      readonly body: string;
+      readonly visuals: ReadonlyArray<Visual>;
+    };
 
 export type EntrySource =
   | { readonly kind: 'file'; readonly path: string; readonly entry: WrittenEntry }
@@ -82,7 +90,11 @@ export function parseWrittenEntry(text: string, file: string): WrittenEntry {
   if (!result.success) {
     throw new ShiplogError(`${file}: invalid header`, describeIssues(result.error));
   }
-  return result.data.skip ? { skip: true } : { skip: false, header: result.data, body };
+  if (result.data.skip) {
+    return { skip: true };
+  }
+  const { content, rest } = takeSection(body, VISUALS_HEADINGS);
+  return { skip: false, header: result.data, body: rest, visuals: parseVisuals(content) };
 }
 
 export async function resolveSource(

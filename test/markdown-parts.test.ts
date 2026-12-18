@@ -1,5 +1,35 @@
 import { describe, expect, it } from 'vitest';
-import { firstParagraph, toPlainText, truncate } from '../src/markdown-parts.js';
+import {
+  findImages,
+  firstParagraph,
+  takeSection,
+  toPlainText,
+  truncate,
+} from '../src/markdown-parts.js';
+
+describe('findImages', () => {
+  it('finds markdown and html images in document order', () => {
+    const text = `<img alt="one" src="https://x/1.png"> then ![two](https://x/2.png "t") and <img src='/3.png'>`;
+    expect(findImages(text).map((image) => [image.alt, image.src])).toEqual([
+      ['one', 'https://x/1.png'],
+      ['two', 'https://x/2.png'],
+      ['', '/3.png'],
+    ]);
+  });
+
+  it('drops unsafe schemes', () => {
+    expect(findImages('![x](javascript:alert(1)) <img src="data:image/png;base64,AA">')).toEqual(
+      [],
+    );
+  });
+
+  it('decodes entities in html attributes', () => {
+    expect(findImages('<img alt="a &amp; b" src="https://x/?a=1&amp;b=2">')[0]).toMatchObject({
+      alt: 'a & b',
+      src: 'https://x/?a=1&b=2',
+    });
+  });
+});
 
 describe('toPlainText', () => {
   it('flattens common markdown', () => {
@@ -34,5 +64,15 @@ describe('truncate', () => {
   it('cuts on a word boundary and adds an ellipsis', () => {
     expect(truncate('the quick brown fox jumps', 16)).toBe('the quick brown…');
     expect(truncate('short', 16)).toBe('short');
+  });
+});
+
+describe('takeSection', () => {
+  it('removes one section, ending at the next heading of the same level', () => {
+    expect(takeSection('# T\n\n## Visuals\n\n### Sub\nx\n\n## Next\ny', ['visuals'])).toEqual({
+      content: '### Sub\nx',
+      rest: '# T\n\n## Next\ny',
+    });
+    expect(takeSection('## Why\nz', ['visuals'])).toEqual({ content: '', rest: '## Why\nz' });
   });
 });

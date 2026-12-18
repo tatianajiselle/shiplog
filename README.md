@@ -95,9 +95,6 @@ type: improvement
 stage: beta
 audience: [users]
 tags: [search, performance]
-visuals:
-  - before: media/search-before.png
-    after: media/search-after.png
 ---
 
 ## Why
@@ -108,6 +105,12 @@ Search felt broken on large workspaces, so people stopped using it.
 
 - Search queries hit a prebuilt index instead of scanning documents
 - The index rebuilds incrementally on save
+
+## Visuals
+
+| Before                  | After                   |
+| ----------------------- | ----------------------- |
+| ![Slow search](old.png) | ![Fast search](new.png) |
 ```
 
 | Field      | Required | Notes                                                                        |
@@ -118,24 +121,29 @@ Search felt broken on large workspaces, so people stopped using it.
 | `stage`    | no       | `alpha` `beta` `ga`                                                          |
 | `audience` | no       | Any of `users` `developers` `operators`; overrides the areas' audiences      |
 | `tags`     | no       | Added to the tags from labels and the title                                  |
-| `visuals`  | no       | Same as in the [entry format](#entry-format)                                 |
 | `skip`     | no       | `true` leaves the PR out; then nothing else is needed                        |
 
 The body is Markdown, kept as the entry's write-up. Author, date, PR link, commit and footprint come from the PR. `shiplog check` validates every `.shiplog/` file.
 
-Visuals pair before and after images in a slider, or two Mermaid diagrams:
+A `## Visuals` section in the body becomes the entry's visuals: a `| Before | After |` table of images becomes a slider, and other images become figures. Images pasted by GitHub as `<img>` tags work. Outside a table, `Before:` and `After:` labels also pair two images, or two Mermaid diagrams:
 
-```yaml
-visuals:
-  - diagram:
-      before: |
-        flowchart LR
-          Worker --> Queue --> API
-      after: |
-        flowchart LR
-          Worker --> API
-    caption: Workers call the API directly
+````markdown
+## Visuals
+
+Before:
+
+```mermaid
+flowchart LR
+  Worker --> Queue --> API
 ```
+
+After:
+
+```mermaid
+flowchart LR
+  Worker --> API
+```
+````
 
 For backend, data and infrastructure changes, a diagram of the flow before and after is often the clearest picture of what shipped. Mermaid blocks in the body render inline. Diagrams render in the browser with Mermaid from a CDN by default; set `diagrams.script` to serve it yourself. Without JavaScript, the diagram source is shown instead.
 

@@ -30,15 +30,14 @@ Typing a query and waiting felt slow.
 - `title`: what behaves differently now, in one sentence under 80 characters. Describe what a user or caller sees, not the implementation.
 - `summary`: the before and after, under 280 characters.
 - `type`: one of feature, fix, improvement, breaking, deprecation, security.
-- Optional: `audience` (users, developers, operators) only to override the areas in `shiplog.config.json`, `tags`, `stage` (alpha, beta, ga), and `visuals`: a list of `{ before, after }` image pairs, `{ src }` images, or `{ diagram: { before, after } }` Mermaid sources, each with an optional `caption`.
+- Optional: `audience` (users, developers, operators) only to override the areas in `shiplog.config.json`, `tags`, and `stage` (alpha, beta, ga).
 - No behavior change (refactors, docs, tests, CI): say what changed inside in `title` and add `tags: [internal]`. `skip: true` leaves the change out entirely.
 
 ## Body
 
 1. **Why**: optional. Take it from the linked issue or what the author said. Never guess. Leave it out if neither has one.
 2. **What changed**: short bullets from the diff.
-
-For visuals, use the author's screenshots, else snapshot images changed in the diff, else a Mermaid before/after of a changed flow.
+3. **Visuals**: optional. The author's screenshots in a `| Before | After |` table, else snapshot images changed in the diff, else a Mermaid `Before:`/`After:` pair for a changed flow.
 
 ## Steps
 

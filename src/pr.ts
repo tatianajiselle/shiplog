@@ -348,7 +348,7 @@ export function pullRequestToEntry(
     pr: { number: pr.number, url: pr.url, title: truncate(parsedTitle.title, 200) },
     ...(pr.mergeCommit?.oid ? { commit: pr.mergeCommit.oid.slice(0, 12) } : {}),
     footprint: computeFootprint(files, config.areas),
-    visuals: header?.visuals ?? [],
+    visuals: written ? [...written.visuals] : [],
   };
 
   const result = frontmatterSchema.safeParse(candidate);

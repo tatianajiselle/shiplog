@@ -31,4 +31,5 @@ export {
   type Stage,
   type Visual,
 } from './schema.js';
+export { parseVisuals } from './visuals.js';
 export { VERSION } from './version.js';

@@ -76,7 +76,29 @@ describe('parseWrittenEntry', () => {
         tags: ['performance'],
       },
       body: '## Why\n\nReported in #12.',
+      visuals: [],
     });
+  });
+
+  it('moves a Visuals section out of the body into visuals', () => {
+    const text = [
+      '---\ntitle: T\nsummary: S\n---',
+      '## Why\n\nSlow.',
+      '## Visuals\n\nBefore:\n\n```mermaid\nflowchart LR\n  A --> B\n\n## not a heading\n```\n\nAfter:\n\n```mermaid\nflowchart LR\n  A\n```',
+      '## What changed\n\n- Faster.',
+    ].join('\n\n');
+    const written = parseWrittenEntry(text, 'x.md');
+    expect(written.skip === false && written.body).toBe(
+      '## Why\n\nSlow.\n\n## What changed\n\n- Faster.',
+    );
+    expect(written.skip === false && written.visuals).toEqual([
+      {
+        diagram: {
+          before: 'flowchart LR\n  A --> B\n\n## not a heading',
+          after: 'flowchart LR\n  A',
+        },
+      },
+    ]);
   });
 
   it('needs only skip to leave a change out', () => {

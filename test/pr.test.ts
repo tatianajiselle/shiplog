@@ -100,14 +100,17 @@ describe('pullRequestToEntry', () => {
     'stage: beta',
     'audience: users, developers',
     'tags: [search]',
-    'visuals:',
-    '  - before: /media/old.png',
-    '    after: /media/new.png',
     '---',
     '',
     '## What changed',
     '',
     '- The input runs the query after each keystroke.',
+    '',
+    '## Visuals',
+    '',
+    '| Before | After |',
+    '| --- | --- |',
+    '| ![Old](/media/old.png) | ![New](/media/new.png) |',
   ].join('\n');
 
   it('builds the entry from a .shiplog file and adds the pull request details', () => {
@@ -136,7 +139,7 @@ describe('pullRequestToEntry', () => {
       commit: '9f8e7d6c5b4a',
       pr: { number: 42, title: 'Instant results while typing' },
       footprint: [{ area: 'Search', files: 1, additions: 12, deletions: 9 }],
-      visuals: [{ before: '/media/old.png', after: '/media/new.png' }],
+      visuals: [{ before: '/media/old.png', after: '/media/new.png', alt: 'New' }],
     });
     expect(entry.body).toBe('## What changed\n\n- The input runs the query after each keystroke.');
   });
