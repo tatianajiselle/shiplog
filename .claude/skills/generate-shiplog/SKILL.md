@@ -9,7 +9,7 @@ Write the PR body that becomes a shiplog entry. Follow `.github/pull_request_tem
 
 ## Sections
 
-1. **Behavior change**: the first line is the entry title, a headline under 80 characters saying what behaves differently now. The next paragraph is the summary: the before and after. Describe what a user or caller sees, not the implementation. Write `No behavior change.` for refactors, docs, tests and CI.
+1. **Behavior change**: the first line is the entry title, one sentence under 80 characters saying what behaves differently now. The next paragraph is the summary: the before and after. Describe what a user or caller sees, not the implementation. Write `No behavior change.` for refactors, docs, tests and CI.
 2. **Why**: optional. Take it from the linked issue or the author. Never guess. Leave it out if neither has one.
 3. **What changed**: short bullets from the diff.
 4. **Visuals**: the author's images, else snapshot images changed in the diff, else a Mermaid `Before:`/`After:` pair for a changed flow. Leave it out if there is nothing to show.

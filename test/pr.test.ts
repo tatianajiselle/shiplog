@@ -213,6 +213,18 @@ describe('pullRequestToEntry', () => {
     expect(entry.warnings.some((warning) => warning.includes('headline'))).toBe(true);
   });
 
+  it('keeps the PR title and warns when the headline is more than one sentence', () => {
+    const entry = entryOf(
+      pullRequestToEntry(
+        pr({ body: '## Behavior change\n\nResults appear as you type. No more waiting.' }),
+        config(),
+      ),
+    );
+    expect(entry.data.title).toBe('Instant results while typing');
+    expect(entry.data.summary).toBe('Results appear as you type. No more waiting.');
+    expect(entry.warnings.some((warning) => warning.includes('one-sentence headline'))).toBe(true);
+  });
+
   it('tags "No behavior change" as internal and summarises what changed instead', () => {
     const entry = entryOf(
       pullRequestToEntry(

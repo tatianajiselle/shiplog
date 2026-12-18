@@ -444,6 +444,7 @@ function topLevel(filePath: string): string {
 
 const PROCESS_SECTIONS = /^(test|tests|testing|how to test|test plan|checklist|verification|qa)$/;
 const HEADLINE_MAX = 120;
+const SENTENCE_BREAK = /[.!?]\s+\S/;
 const NO_BEHAVIOR_CHANGE = /^(none|no behaviou?r changes?)\.?$/i;
 const FOOTER = /^\s*(?:🤖\s*)?(?:generated with\b.*|co-authored-by:.*)$/gim;
 
@@ -555,10 +556,13 @@ export function pullRequestToEntry(
       .join('\n\n');
 
   const lead = splitFirstParagraph(behavior);
-  const headline = lead.first.length <= HEADLINE_MAX ? lead.first.replace(/\.$/, '') : '';
+  const headline =
+    lead.first.length <= HEADLINE_MAX && !SENTENCE_BREAK.test(lead.first)
+      ? lead.first.replace(/\.$/, '')
+      : '';
   if (lead.first && !headline && !directives.title) {
     warnings.push(
-      `Open "## Behavior change" with a one-line headline under ${String(HEADLINE_MAX)} characters. It becomes the entry title, so the PR title is used for now.`,
+      `Open "## Behavior change" with a one-sentence headline under ${String(HEADLINE_MAX)} characters. It becomes the entry title, so the PR title is used for now.`,
     );
   }
   const detail = headline ? lead.rest : behavior;
